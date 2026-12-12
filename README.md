@@ -1,0 +1,122 @@
+# Passant
+
+Privacy-friendly web analytics that runs entirely on Cloudflare: one Worker and
+one D1 database. Deploy it on your own account, free plan included.
+
+- **No cookies, nothing stored in the browser, no IP address kept.**
+- **Real sessions**, entry and exit pages, sources, UTM, countries, devices.
+- **A tracker under 1 kB** (528 bytes gzipped), single-page apps included.
+- **One row written per event**, so a small site fits the D1 free plan.
+- Interface in English and French.
+
+> **Status: phase 1.** One site, one owner account, three periods (today, 7
+> days, 30 days). Multiple sites and users, filters, goals, public dashboards,
+> CSV export, e-mail reports and the hosted service come in later phases.
+
+## Deploy
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/OWNER/app.passant.app)
+
+The button creates the Worker and its database on your account. There is no API
+token or secret to paste. Or from a terminal:
+
+```bash
+git clone https://github.com/OWNER/app.passant.app && cd app.passant.app
+npm install
+npx wrangler login
+npm run deploy
+```
+
+Then open the Worker's URL **straight away** and complete the setup form: it
+creates the owner account and your first site, and it only works once. Until
+you do, anyone who finds the URL could claim the instance.
+
+## Add the script to your site
+
+The dashboard shows the exact line to paste before `</head>`:
+
+```html
+<script defer src="https://YOUR-PASSANT-HOST/p.js"></script>
+```
+
+The site's domain must match the one you registered (`www.` is ignored). Visits
+appear in the dashboard within a minute.
+
+Custom events:
+
+```js
+passant('signup');
+```
+
+To leave your own visits out, run this once in your browser's console on your
+site. The script only ever reads this flag; it never writes anything:
+
+```js
+localStorage.passant_ignore = 1;
+```
+
+Bots and automated browsers are dropped. Pages opened on `localhost` are
+ignored unless the script tag has a `data-local` attribute.
+
+## What the numbers mean
+
+- **Visitor**: a hash of a daily random salt, the site, the IP address and the
+  user agent. The salt is deleted the day after it expires, so a visitor cannot
+  be followed from one day to the next. Over several days, the figure is the
+  sum of each day's visitors.
+- **Visit**: a visitor's events with less than 30 minutes between them.
+- **Bounce**: a visit with a single pageview and no custom event.
+- **Average visit**: time between the first and last event of a visit. A
+  one-page visit lasts zero seconds.
+- Days and hours follow the site's time zone. A visit belongs to the day and
+  hour it started.
+
+More in [docs/architecture.md](docs/architecture.md).
+
+## Free plan limits
+
+| Limit | What it means here |
+|---|---|
+| 100,000 Worker requests per day | One per event. The dashboard and the script are static assets and do not count. |
+| 100,000 D1 rows written per day | One per event, plus a few dozen per site per day for the daily rollup. |
+| 500 MB per database | About two million visits. |
+| 5 cron triggers per account | Passant uses one. |
+| 10 ms CPU per request | Why password hashing defaults to 15,000 PBKDF2 iterations. On the paid plan, set `PBKDF2_ITERATIONS` to `100000` in `wrangler.jsonc`. |
+
+## Development
+
+```bash
+npm install
+npx wrangler d1 migrations apply DB --local   # create the local database
+npm run build                                 # dashboard and tracker into dist/client
+npm run dev                                   # http://localhost:8787
+```
+
+`npm run dev:ui` serves the dashboard with hot reload on top of `npm run dev`.
+`node scripts/dev-account.mjs` runs the setup with a throwaway local account
+for the site `localhost`.
+
+```bash
+npm test            # Vitest in the Workers runtime, against a real local D1
+npm run typecheck
+```
+
+### Checking the write budget
+
+The test suite asserts one row written and one query per event. To confirm it
+on a deployed instance:
+
+```bash
+node scripts/loadtest.mjs https://YOUR-PASSANT-HOST your-site.example 300
+npx wrangler d1 insights passant --time-period 1h --sort-type sum
+```
+
+The session upsert should show as many rows written as events sent.
+
+## Credits and licence
+
+Passant is licensed under the [GNU AGPL v3](LICENSE).
+
+The user-agent parsing and the daily-salt approach are adapted from
+[Edgemetry](https://github.com/hayaran/Edgemetry) by Nitin Hayaran (MIT). See
+[NOTICE](NOTICE).

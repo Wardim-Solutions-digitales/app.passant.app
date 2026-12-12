@@ -1,7 +1,10 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
+import { createExecutionContext, createScheduledController, waitOnExecutionContext } from 'cloudflare:test';
+
 import { runCron } from '../src/worker/cron';
+import worker from '../src/worker/index';
 import { getStats, rollup } from '../src/worker/stats';
 import { CHROME, IPHONE, OWNER, type Site, call, hit, seedSite, sessionsOf, setup } from './helpers';
 
@@ -218,6 +221,17 @@ describe('cron', () => {
 
     expect((await siteRow(site)).rolled_day).toBe('2026-03-11');
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM login_failures').first<{ n: number }>())!.n).toBe(1);
+  });
+
+  it('runs from the scheduled trigger', async () => {
+    const site = await seedSite();
+    await traffic(site);
+
+    const ctx = createExecutionContext();
+    await worker.scheduled(createScheduledController({ scheduledTime: Date.parse('2026-03-12T08:07:00Z'), cron: '7 * * * *' }), env, ctx);
+    await waitOnExecutionContext(ctx);
+
+    expect((await siteRow(site)).rolled_day).toBe('2026-03-11');
   });
 });
 

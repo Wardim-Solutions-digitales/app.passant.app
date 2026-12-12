@@ -28,5 +28,20 @@
     "vite": "^8.4.2",
     "vitest": "^4.1.12",
     "wrangler": "^4.173.1"
+  },
+  "cloudflare": {
+    "label": "Passant",
+    "products": [
+      "Workers",
+      "D1"
+    ],
+    "bindings": {
+      "DB": {
+        "description": "The database that stores sessions and daily statistics. It is created for you."
+      },
+      "PBKDF2_ITERATIONS": {
+        "description": "Password hashing strength. Keep 15000 on the Workers free plan; raise to 100000 on the paid plan."
+      }
+    }
   }
 }
