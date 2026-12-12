@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "passant",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+
+  // The dashboard and the tracker script are static assets: requests to them
+  // are free and never invoke the Worker. Only /api/* runs code.
+  "assets": {
+    "directory": "dist/client",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // No database_id on purpose: its absence is what makes `wrangler deploy` and
+  // the "Deploy to Cloudflare" button provision the database automatically.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "passant", "migrations_dir": "migrations" }
+  ],
+
+  // One trigger only: the Workers free plan allows 5 per account.
+  "triggers": { "crons": ["7 * * * *"] },
+
+  "vars": {
+    // PBKDF2 iterations for dashboard passwords. Kept low because the Workers
+    // free plan caps CPU at 10 ms per request; raise it on the paid plan.
+    "PBKDF2_ITERATIONS": "15000"
+  }
+}
