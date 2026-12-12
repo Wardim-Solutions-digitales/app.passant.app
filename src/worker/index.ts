@@ -1,5 +1,5 @@
-import { Hono } from 'hono';
+import { app } from './app';
 
-const app = new Hono<{ Bindings: Env }>();
-
-export default app;
+export default {
+  fetch: app.fetch,
+} satisfies ExportedHandler<Env>;

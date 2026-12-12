@@ -125,3 +125,41 @@ export function metered(db: D1Database): { db: D1Database; cost: { written: numb
   });
   return { db: proxy, cost };
 }
+
+import { app } from '../src/worker/app';
+
+export const ORIGIN = 'https://passant.test';
+
+export interface CallOptions {
+  method?: string;
+  body?: unknown;
+  cookie?: string;
+  headers?: Record<string, string>;
+}
+
+/** Call the Worker's HTTP API the way the dashboard does. */
+export async function call(path: string, o: CallOptions = {}): Promise<Response> {
+  // Like a browser: same-origin requests carry the dashboard's own Origin.
+  const headers: Record<string, string> = { 'cf-connecting-ip': '192.0.2.10', origin: ORIGIN };
+  if (o.body !== undefined) headers['content-type'] = 'application/json';
+  Object.assign(headers, o.headers);
+  if (o.cookie) headers.cookie = o.cookie;
+  return app.request(
+    ORIGIN + path,
+    { method: o.method ?? (o.body === undefined ? 'GET' : 'POST'), headers, body: o.body === undefined ? undefined : JSON.stringify(o.body) },
+    env,
+  );
+}
+
+export const OWNER = { email: 'owner@example.com', password: 'correct horse battery' };
+
+/** Run the first-run wizard and return the owner's session cookie. */
+export async function setup(domain = 'example.com', timezone = 'Europe/Brussels'): Promise<string> {
+  const response = await call('/api/setup', { body: { ...OWNER, domain, timezone } });
+  if (response.status !== 200) throw new Error(`setup failed: ${response.status} ${await response.text()}`);
+  return cookieOf(response);
+}
+
+export function cookieOf(response: Response): string {
+  return (response.headers.get('set-cookie') ?? '').split(';')[0]!;
+}
