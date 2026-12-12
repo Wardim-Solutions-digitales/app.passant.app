@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
-import { CHROME, IPHONE, hit, metered, seedSite, sessionsOf } from './helpers';
+import { CHROME, IPHONE, call, hit, metered, seedSite, sessionsOf } from './helpers';
 
 describe('event validation', () => {
   it('rejects an event for a site that is not registered', async () => {
@@ -30,6 +30,43 @@ describe('event validation', () => {
     const site = await seedSite();
     await hit({ ...site, domain: `www.${site.domain}` }, { at: '2026-03-10T10:00:00Z' });
     expect(await sessionsOf(site)).toHaveLength(1);
+  });
+
+  it('refuses an event that a page of another website sends', async () => {
+    const site = await seedSite();
+    const response = await hit(site, { at: '2026-03-10T10:00:00Z', origin: 'https://evil.example' });
+    expect(response.status).toBe(403);
+    expect(await sessionsOf(site)).toHaveLength(0);
+  });
+
+  it('accepts an event that a page of the site itself sends', async () => {
+    const site = await seedSite();
+    const response = await hit(site, { at: '2026-03-10T10:00:00Z', origin: `https://www.${site.domain}` });
+    expect(response.status).toBe(204);
+  });
+
+  it('cuts oversized paths and campaign tags', async () => {
+    const site = await seedSite();
+    await hit(site, { at: '2026-03-10T10:00:00Z', path: `/${'a'.repeat(600)}`, query: `?utm_source=${'x'.repeat(300)}` });
+    const [session] = await sessionsOf(site);
+    expect(session!.entry_path).toHaveLength(256);
+    expect(session!.utm_source).toHaveLength(64);
+  });
+
+  it('slows down an address that floods the endpoint', async () => {
+    const site = await seedSite();
+    const body = JSON.stringify({ n: 'pageview', u: `https://${site.domain}/`, r: '' });
+    const statuses = new Set<number>();
+    for (let i = 0; i < 150; i++) {
+      const response = await call('/api/e', {
+        method: 'POST',
+        headers: { 'content-type': 'text/plain', 'user-agent': CHROME, 'cf-connecting-ip': '198.51.100.200', origin: `https://${site.domain}` },
+        raw: body,
+      });
+      statuses.add(response.status);
+    }
+    expect([...statuses].sort()).toEqual([204, 429]);
+    expect((await sessionsOf(site))[0]!.pageviews).toBeLessThanOrEqual(120);
   });
 });
 

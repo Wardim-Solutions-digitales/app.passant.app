@@ -1,6 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
+import { hashPassword } from '../src/worker/auth';
+import { stretchPassword } from '../src/shared/password';
 import { OWNER, call, cookieOf, setup } from './helpers';
 
 describe('first-run setup', () => {
@@ -91,6 +93,42 @@ describe('sessions', () => {
     expect(response.headers.get('set-cookie')).toMatch(/passant_session=;/);
   });
 
+  it('makes the cookie useless after signing out', async () => {
+    const cookie = await setup();
+    await call('/api/logout', { method: 'POST', cookie });
+    const me = (await (await call('/api/me', { cookie })).json()) as { user: unknown };
+    expect(me.user).toBeNull();
+  });
+
+  it('rejects a cookie from before the instance was wiped and set up again', async () => {
+    const stolen = await setup();
+    for (const table of ['memberships', 'sites', 'users', 'orgs', 'settings']) await env.DB.exec(`DELETE FROM ${table}`);
+    await setup();
+    const me = (await (await call('/api/me', { cookie: stolen })).json()) as { user: unknown };
+    expect(me.user).toBeNull();
+  });
+
+  it('upgrades the stored hash when the iteration count has been raised', async () => {
+    await setup();
+    await env.DB.prepare('UPDATE users SET password = ?').bind(await hashPassword(OWNER.password, 2000)).run();
+    expect((await call('/api/login', { body: OWNER })).status).toBe(200);
+    const stored = await env.DB.prepare('SELECT password FROM users').first<string>('password');
+    expect(stored).toMatch(/^pbkdf2\$15000\$/);
+    expect((await call('/api/login', { body: OWNER })).status).toBe(200);
+  });
+
+  it('refuses an oversized request body', async () => {
+    await setup();
+    const response = await call('/api/login', { body: { email: OWNER.email, password: 'x'.repeat(5000) } });
+    expect(response.status).toBe(413);
+  });
+
+  it('sends security headers and forbids caching of API answers', async () => {
+    const response = await call('/api/me');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
   it('refuses a cross-site form post', async () => {
     await setup();
     const response = await call('/api/login', {
@@ -115,10 +153,28 @@ describe('login throttling', () => {
     expect(Number(locked.headers.get('retry-after'))).toBeGreaterThan(0);
   });
 
-  it('locks the account whatever address the attempts come from', async () => {
+  it('does not let a stranger lock the owner out with a handful of failures', async () => {
     await setup();
-    for (let i = 0; i < 5; i++) await attempt('wrong password', OWNER.email, `198.51.100.${i}`);
+    for (let i = 0; i < 5; i++) await attempt('wrong password', OWNER.email, '198.51.100.1');
+    expect((await attempt(OWNER.password, OWNER.email, '198.51.100.1')).status).toBe(429);
+    expect((await attempt(OWNER.password)).status).toBe(200);
+  });
+
+  it('locks an account that is attacked from many addresses', async () => {
+    await setup();
+    for (let i = 0; i < 50; i++) await attempt('wrong password', OWNER.email, `198.51.100.${i}`);
     expect((await attempt(OWNER.password, OWNER.email, '198.51.100.99')).status).toBe(429);
+  });
+
+  it('does not let parallel guesses beat the limit', async () => {
+    await setup();
+    const responses = await Promise.all(Array.from({ length: 12 }, () => attempt('wrong password')));
+    expect(responses.filter((response) => response.status === 401)).toHaveLength(5);
+  });
+
+  it('does not count successful sign-ins', async () => {
+    await setup();
+    for (let i = 0; i < 7; i++) expect((await attempt(OWNER.password)).status).toBe(200);
   });
 
   it('locks an address that sprays many accounts', async () => {
@@ -145,5 +201,19 @@ describe('login throttling', () => {
     await attempt('wrong password', OWNER.email, '198.51.100.77');
     const dump = JSON.stringify((await env.DB.prepare('SELECT * FROM login_failures').all()).results);
     expect(dump).not.toContain('198.51.100.77');
+  });
+});
+
+describe('password stretching in the browser', () => {
+  it('derives the same key for the same account and password', async () => {
+    const key = await stretchPassword(' Owner@Example.com', OWNER.password);
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+    expect(await stretchPassword('owner@example.com', OWNER.password)).toBe(key);
+  });
+
+  it('derives another key for another account or password', async () => {
+    const key = await stretchPassword(OWNER.email, OWNER.password);
+    expect(await stretchPassword('other@example.com', OWNER.password)).not.toBe(key);
+    expect(await stretchPassword(OWNER.email, `${OWNER.password}!`)).not.toBe(key);
   });
 });

@@ -1,3 +1,4 @@
+import { stretchPassword } from '../shared/password';
 import type { Me, Period, SetupInput, Stats } from '../shared/types';
 
 export class ApiError extends Error {
@@ -22,8 +23,11 @@ async function request<T>(path: string, body?: unknown, method = body === undefi
 
 export const api = {
   me: () => request<Me>('/api/me'),
-  setup: (input: SetupInput) => request<{ ok: true }>('/api/setup', input),
-  login: (email: string, password: string) => request<{ ok: true }>('/api/login', { email, password }),
+  // The password itself never leaves the browser: see shared/password.ts.
+  setup: async (input: SetupInput) =>
+    request<{ ok: true }>('/api/setup', { ...input, password: await stretchPassword(input.email, input.password) }),
+  login: async (email: string, password: string) =>
+    request<{ ok: true }>('/api/login', { email, password: await stretchPassword(email, password) }),
   logout: () => request<{ ok: true }>('/api/logout', undefined, 'POST'),
   stats: (siteId: number, period: Period) => request<Stats>(`/api/sites/${siteId}/stats?period=${period}`),
 };

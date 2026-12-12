@@ -34,7 +34,14 @@ if (script) {
 
   const send = (name: string) => {
     if (ignored()) return;
-    const body = JSON.stringify({ n: name, u: location.href, r: document.referrer });
+    // Only what is counted leaves the page: the path, the campaign tags and the
+    // referring site. Other query parameters and the fragment can hold tokens.
+    const tags = location.search.match(/[?&]utm_(source|medium|campaign)=[^&]*/g) || [];
+    const body = JSON.stringify({
+      n: name,
+      u: location.origin + location.pathname + '?' + tags.join('').replace('?', '&'),
+      r: (document.referrer.match(/^https?:\/\/[^/?#]+/) || [''])[0],
+    });
     // A string body is sent as text/plain: no CORS preflight.
     if (!navigator.sendBeacon?.(endpoint, body)) {
       fetch(endpoint, { method: 'POST', body, keepalive: true, mode: 'no-cors' }).catch(() => {});

@@ -15,8 +15,10 @@ import { dailySalts, visitorHash } from './visitor';
 export const SESSION_GAP = 1800;
 
 const MAX_BODY = 4096;
-const MAX_PATH = 512;
+// Small on purpose: these bound what an anonymous request can make a row weigh.
+const MAX_PATH = 256;
 const MAX_FIELD = 255;
+const MAX_TAG = 64;
 // Beyond this many pageviews (or events) a session keeps counting but stops
 // listing them per path, so a runaway client cannot grow a row without bound.
 const MAX_LISTED = 100;
@@ -128,6 +130,11 @@ export async function collect(db: D1Database, request: Request, nowMs: number): 
   }
 
   const domain = normalizeDomain(url.hostname);
+  // Browsers add an Origin header to the beacon. If it names another site,
+  // some other page is trying to write into this site's statistics.
+  const origin = request.headers.get('origin');
+  if (origin && normalizeDomain(URL.parse(origin)?.hostname ?? '') !== domain) return reply(403, 'origin mismatch');
+
   const site = await findSite(db, domain, nowMs);
   // A clear 404 is worth the enumeration risk: a domain mismatch is the usual
   // reason a freshly pasted snippet shows nothing.
@@ -143,8 +150,8 @@ export async function collect(db: D1Database, request: Request, nowMs: number): 
   const local = localParts(site.timezone, now);
   const { browser, os, device } = parseUa(userAgent);
   const isPageview = typeof payload.n !== 'string' || payload.n === '' || payload.n === 'pageview';
-  const name = isPageview ? '' : clamp(plain(String(payload.n)).trim(), 64) || 'event';
-  const utm = (key: string) => clamp(url.searchParams.get(key) ?? '', MAX_FIELD);
+  const name = isPageview ? '' : clamp(plain(String(payload.n)).trim(), MAX_TAG) || 'event';
+  const utm = (key: string) => clamp(url.searchParams.get(key) ?? '', MAX_TAG);
   const country = (request.cf?.country as string | undefined) ?? '';
 
   await db

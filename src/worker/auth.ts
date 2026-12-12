@@ -17,10 +17,13 @@ import { hex } from './visitor';
 const COOKIE = 'passant_session';
 const SESSION_TTL = 60 * 60 * 24 * 30;
 
-// Failed logins are counted over this window, per account and per address.
+// Failed logins are counted over this window. The tight limit is per account
+// *and* address, so a stranger who knows the owner's email cannot lock them out
+// with a handful of requests; the other two stop spraying and botnets.
 const WINDOW = 15 * 60;
-const MAX_FAILURES_PER_EMAIL = 5;
+const MAX_FAILURES_PER_PAIR = 5;
 const MAX_FAILURES_PER_IP = 20;
+const MAX_FAILURES_PER_EMAIL = 50;
 
 const encoder = new TextEncoder();
 const unhex = (value: string) => Uint8Array.from(value.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
@@ -59,15 +62,10 @@ const iterationsOf = (env: Env) => Math.max(1000, Number(env.PBKDF2_ITERATIONS) 
 
 // ── Cookie signing key ──────────────────────────────────────────────────────
 
-// Written once by setup and never changed, so an isolate can remember it.
-let cachedSecret: string | undefined;
-
-async function cookieSecret(db: D1Database): Promise<string | null> {
-  if (cachedSecret) return cachedSecret;
-  const row = await db.prepare("SELECT value FROM settings WHERE key = 'cookie_secret'").first<{ value: string }>();
-  if (row) cachedSecret = row.value;
-  return row?.value ?? null;
-}
+// Read on every request, never cached: if the owner wipes the database and
+// sets the instance up again, cookies signed with the old key must die at once.
+const cookieSecret = (db: D1Database) =>
+  db.prepare("SELECT value FROM settings WHERE key = 'cookie_secret'").first<string>('value');
 
 async function signIn(c: AppContext, secret: string, user: { id: number; token_version: number }): Promise<void> {
   const expires = Math.floor(Date.now() / 1000) + SESSION_TTL;
@@ -81,7 +79,10 @@ async function signIn(c: AppContext, secret: string, user: { id: number; token_v
   });
 }
 
-export function signOut(c: AppContext): void {
+/** Signs the user out everywhere: a copied cookie stops working too. */
+export async function signOut(c: AppContext): Promise<void> {
+  const user = await currentUser(c);
+  if (user) await c.env.DB.prepare('UPDATE users SET token_version = token_version + 1 WHERE id = ?').bind(user.id).run();
   deleteCookie(c, COOKIE, { path: '/' });
 }
 
@@ -118,6 +119,8 @@ export async function setup(c: AppContext): Promise<Response> {
   const timezone = text(body.timezone);
 
   if (!EMAIL.test(email) || email.length > 255) return c.json({ error: 'email' }, 400);
+  // The dashboard sends a stretched key, not the password (shared/password.ts),
+  // and checks the real length itself. This only guards direct API calls.
   if (password.length < 10 || password.length > 200) return c.json({ error: 'password' }, 400);
   if (!DOMAIN.test(domain)) return c.json({ error: 'domain' }, 400);
   if (!isTimezone(timezone)) return c.json({ error: 'timezone' }, 400);
@@ -144,7 +147,6 @@ export async function setup(c: AppContext): Promise<Response> {
     throw error;
   }
 
-  cachedSecret = secret;
   await signIn(c, secret, { id: 1, token_version: 1 });
   return c.json({ ok: true });
 }
@@ -166,18 +168,26 @@ export async function login(c: AppContext): Promise<Response> {
   // The address is only ever stored as a keyed hash.
   const ip = c.req.header('cf-connecting-ip') ?? '';
   const digest = await crypto.subtle.digest('SHA-256', encoder.encode(`${secret}\n${ip}`));
-  const emailKey = `e:${email}`;
   const ipKey = `i:${hex(new Uint8Array(digest, 0, 8))}`;
+  const emailKey = `e:${email}`;
+  const pairKey = `p:${email}|${ipKey}`;
 
+  // The attempt is recorded before the password is checked, in the same
+  // transaction as the count, so parallel guesses cannot all slip under the limit.
   const now = Math.floor(Date.now() / 1000);
-  const failures = await db
-    .prepare(
-      `SELECT (SELECT COUNT(*) FROM login_failures WHERE key = ?1 AND ts > ?3) AS email,
-              (SELECT COUNT(*) FROM login_failures WHERE key = ?2 AND ts > ?3) AS ip`,
-    )
-    .bind(emailKey, ipKey, now - WINDOW)
-    .first<{ email: number; ip: number }>();
-  if (failures && (failures.email >= MAX_FAILURES_PER_EMAIL || failures.ip >= MAX_FAILURES_PER_IP)) {
+  const nonce = crypto.getRandomValues(new Uint32Array(1))[0];
+  const record = db.prepare('INSERT INTO login_failures (key, ts, nonce) VALUES (?, ?, ?)');
+  const count = db.prepare('SELECT COUNT(*) AS n FROM login_failures WHERE key = ? AND ts > ?');
+  const results = await db.batch<{ n: number }>([
+    record.bind(pairKey, now, nonce),
+    record.bind(ipKey, now, nonce),
+    record.bind(emailKey, now, nonce),
+    count.bind(pairKey, now - WINDOW),
+    count.bind(ipKey, now - WINDOW),
+    count.bind(emailKey, now - WINDOW),
+  ]);
+  const [pair = 0, address = 0, account = 0] = results.slice(3).map((result) => result.results[0]?.n ?? 0);
+  if (pair > MAX_FAILURES_PER_PAIR || address > MAX_FAILURES_PER_IP || account > MAX_FAILURES_PER_EMAIL) {
     c.header('retry-after', String(WINDOW));
     return c.json({ error: 'too_many_attempts' }, 429);
   }
@@ -186,17 +196,18 @@ export async function login(c: AppContext): Promise<Response> {
     .prepare('SELECT id, password, token_version FROM users WHERE email = ?')
     .bind(email)
     .first<{ id: number; password: string; token_version: number }>();
-  decoy ??= hashPassword(crypto.randomUUID(), iterationsOf(c.env));
+  const iterations = iterationsOf(c.env);
+  decoy ??= hashPassword(crypto.randomUUID(), iterations);
   const valid = await verifyPassword(password, user?.password ?? (await decoy));
+  if (!user || !valid) return c.json({ error: 'invalid' }, 401);
 
-  if (!user || !valid) {
-    const nonce = () => crypto.getRandomValues(new Uint32Array(1))[0];
-    await db.batch([
-      db.prepare('INSERT INTO login_failures (key, ts, nonce) VALUES (?, ?, ?)').bind(emailKey, now, nonce()),
-      db.prepare('INSERT INTO login_failures (key, ts, nonce) VALUES (?, ?, ?)').bind(ipKey, now, nonce()),
-    ]);
-    return c.json({ error: 'invalid' }, 401);
+  // A sign-in that worked was not a failure. It is also the one moment the
+  // password is at hand to hash it again after PBKDF2_ITERATIONS was changed.
+  const cleanup = [db.prepare('DELETE FROM login_failures WHERE ts = ? AND nonce = ?').bind(now, nonce)];
+  if (!user.password.startsWith(`pbkdf2$${iterations}$`)) {
+    cleanup.push(db.prepare('UPDATE users SET password = ? WHERE id = ?').bind(await hashPassword(password, iterations), user.id));
   }
+  await db.batch(cleanup);
 
   await signIn(c, secret, user);
   return c.json({ ok: true });

@@ -5,7 +5,7 @@ one D1 database. Deploy it on your own account, free plan included.
 
 - **No cookies, nothing stored in the browser, no IP address kept.**
 - **Real sessions**, entry and exit pages, sources, UTM, countries, devices.
-- **A tracker under 1 kB** (528 bytes gzipped), single-page apps included.
+- **A tracker under 1 kB** gzipped, single-page apps included.
 - **One row written per event**, so a small site fits the D1 free plan.
 - Interface in English and French.
 
@@ -61,9 +61,9 @@ ignored unless the script tag has a `data-local` attribute.
 ## What the numbers mean
 
 - **Visitor**: a hash of a daily random salt, the site, the IP address and the
-  user agent. The salt is deleted the day after it expires, so a visitor cannot
-  be followed from one day to the next. Over several days, the figure is the
-  sum of each day's visitors.
+  user agent. The salt changes at midnight UTC and is deleted a day later, so a
+  visitor cannot be followed from one UTC day to the next. Over several days,
+  the figure is the sum of each day's visitors.
 - **Visit**: a visitor's events with less than 30 minutes between them.
 - **Bounce**: a visit with a single pageview and no custom event.
 - **Average visit**: time between the first and last event of a visit. A
@@ -73,6 +73,21 @@ ignored unless the script tag has a `data-local` attribute.
 
 More in [docs/architecture.md](docs/architecture.md).
 
+## Security and privacy
+
+- The tracker sends the page path, the three `utm_` tags and the referring
+  site's host. Other query parameters and the URL fragment never leave the page.
+- An event is refused when the browser says it comes from a page of another
+  site, and each address is limited to 120 events per minute.
+- Per-request Worker logs are turned off, so Cloudflare does not keep visitors'
+  IP addresses in logs either.
+- Your password never leaves the browser: the dashboard sends a key derived
+  from it with 600,000 PBKDF2 iterations, which the Worker hashes again.
+- Sign-in attempts are throttled without storing IP addresses, and signing out
+  ends the session on every device.
+
+Found a problem? See [SECURITY.md](SECURITY.md).
+
 ## Free plan limits
 
 | Limit | What it means here |
@@ -81,7 +96,7 @@ More in [docs/architecture.md](docs/architecture.md).
 | 100,000 D1 rows written per day | One per event, plus a few dozen per site per day for the daily rollup. |
 | 500 MB per database | About two million visits. |
 | 5 cron triggers per account | Passant uses one. |
-| 10 ms CPU per request | Why password hashing defaults to 15,000 PBKDF2 iterations. On the paid plan, set `PBKDF2_ITERATIONS` to `100000` in `wrangler.jsonc`. |
+| 10 ms CPU per request | Why the slow part of password hashing runs in the browser. The Worker adds 15,000 PBKDF2 iterations of its own; on the paid plan you can raise `PBKDF2_ITERATIONS` in `wrangler.jsonc`, and passwords are re-hashed at the next sign-in. |
 
 ## Development
 
@@ -93,8 +108,7 @@ npm run dev                                   # http://localhost:8787
 ```
 
 `npm run dev:ui` serves the dashboard with hot reload on top of `npm run dev`.
-`node scripts/dev-account.mjs` runs the setup with a throwaway local account
-for the site `localhost`.
+Register the site `localhost` in the setup form to try the tracker locally.
 
 ```bash
 npm test            # Vitest in the Workers runtime, against a real local D1

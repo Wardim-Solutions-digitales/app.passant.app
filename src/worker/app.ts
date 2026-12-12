@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
+import { secureHeaders } from 'hono/secure-headers';
 
 import { type Me, PERIODS, type Period, type SiteInfo } from '../shared/types';
 import { type AppEnv, currentUser, login, setup, signOut } from './auth';
@@ -9,16 +10,25 @@ import { type SiteRow, getStats } from './stats';
 
 export const app = new Hono<AppEnv>();
 
+app.use('/api/*', bodyLimit({ maxSize: 4096, onError: (c) => c.text('payload too large', 413) }));
+
 // Event collection: called cross-site by the tracker, so it is registered
 // before the same-origin check below and carries no cookie.
-app.post(
-  '/api/e',
-  bodyLimit({ maxSize: 4096, onError: (c) => c.text('payload too large', 413) }),
-  (c) => collect(c.env.DB, c.req.raw, Date.now()),
-);
+app.post('/api/e', async (c) => {
+  // A per-address brake on floods. The counter lives in Cloudflare's memory
+  // for a minute; nothing about the address is stored.
+  const ip = c.req.header('cf-connecting-ip') ?? '';
+  if (c.env.EVENTS && !(await c.env.EVENTS.limit({ key: ip })).success) {
+    return c.text('too many requests', 429, { 'cache-control': 'no-store' });
+  }
+  return collect(c.env.DB, c.req.raw, Date.now());
+});
 
-// Everything else is the dashboard's own API: same-origin only.
-app.use('/api/*', csrf());
+// Everything else is the dashboard's own API: same-origin only, never cached.
+app.use('/api/*', csrf(), secureHeaders(), async (c, next) => {
+  await next();
+  c.header('cache-control', 'no-store');
+});
 
 app.get('/api/me', async (c) => {
   const user = await currentUser(c);
@@ -38,8 +48,8 @@ app.get('/api/me', async (c) => {
 
 app.post('/api/setup', setup);
 app.post('/api/login', login);
-app.post('/api/logout', (c) => {
-  signOut(c);
+app.post('/api/logout', async (c) => {
+  await signOut(c);
   return c.json({ ok: true });
 });
 

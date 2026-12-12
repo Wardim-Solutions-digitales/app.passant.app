@@ -1,0 +1,8 @@
+# Security headers for the dashboard and the tracker script, which Cloudflare
+# serves as static assets without running the Worker. The API sets its own.
+/*
+  Content-Security-Policy: default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000

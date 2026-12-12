@@ -3,7 +3,9 @@
   "name": "passant",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "observability": { "enabled": true },
+  // Errors and console output are kept; per-request invocation logs are not,
+  // because they would retain visitors' IP addresses and user agents for days.
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } },
 
   // The dashboard and the tracker script are static assets: requests to them
   // are free and never invoke the Worker. Only /api/* runs code.
@@ -17,6 +19,12 @@
   // the "Deploy to Cloudflare" button provision the database automatically.
   "d1_databases": [
     { "binding": "DB", "database_name": "passant", "migrations_dir": "migrations" }
+  ],
+
+  // Brake on event floods: 120 events per minute per address, per Cloudflare
+  // location. namespace_id is any number unique within your account.
+  "ratelimits": [
+    { "name": "EVENTS", "namespace_id": "7277", "simple": { "limit": 120, "period": 60 } }
   ],
 
   // One trigger only: the Workers free plan allows 5 per account.

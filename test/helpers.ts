@@ -40,13 +40,15 @@ export interface HitOptions {
   referrer?: string;
   country?: string;
   query?: string;
+  /** The Origin header a browser adds to a cross-site beacon. */
+  origin?: string;
 }
 
 /** Send one event through the real ingestion code at a chosen instant. */
 export function hit(site: Site, o: HitOptions, db: D1Database = env.DB): Promise<Response> {
   const request = new Request('https://passant.test/api/e', {
     method: 'POST',
-    headers: { 'user-agent': o.ua ?? CHROME, 'cf-connecting-ip': o.ip ?? '203.0.113.1' },
+    headers: { 'user-agent': o.ua ?? CHROME, 'cf-connecting-ip': o.ip ?? '203.0.113.1', ...(o.origin ? { origin: o.origin } : {}) },
     body: JSON.stringify({
       n: o.name ?? 'pageview',
       u: `https://${site.domain}${o.path ?? '/'}${o.query ?? ''}`,
@@ -133,6 +135,8 @@ export const ORIGIN = 'https://passant.test';
 export interface CallOptions {
   method?: string;
   body?: unknown;
+  /** A body sent as is, instead of `body` as JSON. */
+  raw?: string;
   cookie?: string;
   headers?: Record<string, string>;
 }
@@ -146,7 +150,7 @@ export async function call(path: string, o: CallOptions = {}): Promise<Response>
   if (o.cookie) headers.cookie = o.cookie;
   return app.request(
     ORIGIN + path,
-    { method: o.method ?? (o.body === undefined ? 'GET' : 'POST'), headers, body: o.body === undefined ? undefined : JSON.stringify(o.body) },
+    { method: o.method ?? (o.body === undefined ? 'GET' : 'POST'), headers, body: o.raw ?? (o.body === undefined ? undefined : JSON.stringify(o.body)) },
     env,
   );
 }
