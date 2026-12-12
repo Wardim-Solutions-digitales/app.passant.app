@@ -2,9 +2,10 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 
-import type { Me, SiteInfo } from '../shared/types';
+import { type Me, PERIODS, type Period, type SiteInfo } from '../shared/types';
 import { type AppEnv, currentUser, login, setup, signOut } from './auth';
 import { collect } from './ingest';
+import { type SiteRow, getStats } from './stats';
 
 export const app = new Hono<AppEnv>();
 
@@ -40,6 +41,26 @@ app.post('/api/login', login);
 app.post('/api/logout', (c) => {
   signOut(c);
   return c.json({ ok: true });
+});
+
+app.get('/api/sites/:id/stats', async (c) => {
+  const user = await currentUser(c);
+  if (!user) return c.json({ error: 'unauthorized' }, 401);
+
+  const period = c.req.query('period') as Period;
+  if (!PERIODS.includes(period)) return c.json({ error: 'period' }, 400);
+
+  // The only way to a site: it must belong to an organisation the user is in.
+  const site = await c.env.DB.prepare(
+    `SELECT s.id, s.domain, s.timezone, s.rolled_day FROM sites s
+     JOIN memberships m ON m.org_id = s.org_id
+     WHERE s.id = ? AND m.user_id = ?`,
+  )
+    .bind(Number(c.req.param('id')) || 0, user.id)
+    .first<SiteRow>();
+  if (!site) return c.json({ error: 'not_found' }, 404);
+
+  return c.json(await getStats(c.env.DB, site, period, Math.floor(Date.now() / 1000)));
 });
 
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));

@@ -30,7 +30,7 @@ export interface User {
   email: string;
 }
 
-export type AppEnv = { Bindings: Env; Variables: { user: User } };
+export type AppEnv = { Bindings: Env };
 type AppContext = Context<AppEnv>;
 
 // ── Passwords ───────────────────────────────────────────────────────────────
