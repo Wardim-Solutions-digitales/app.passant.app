@@ -1,0 +1,175 @@
+/** Interface strings. English is the reference; French must have every key. */
+
+const en = {
+  loading: 'Loading…',
+  error: 'Something went wrong. Please try again.',
+  email: 'Email',
+  password: 'Password',
+  passwordHint: 'At least 10 characters.',
+  signIn: 'Sign in',
+  signOut: 'Sign out',
+  invalidLogin: 'Wrong email or password.',
+  tooManyAttempts: 'Too many attempts. Try again in 15 minutes.',
+
+  setupTitle: 'Set up Passant',
+  setupIntro: 'Create the owner account and add your first site.',
+  domain: 'Site domain',
+  domainHint: 'For example: example.com',
+  timezone: 'Time zone of the site',
+  timezoneHint: 'Days and hours in reports follow this time zone.',
+  createAccount: 'Create account',
+  invalid_email: 'Enter a valid email address.',
+  invalid_password: 'The password must be at least 10 characters long.',
+  invalid_domain: 'Enter a domain such as example.com, without https:// or a path.',
+  invalid_timezone: 'Choose a time zone from the list.',
+  invalid_already_set_up: 'This instance is already set up. Sign in instead.',
+
+  period: 'Period',
+  today: 'Today',
+  '7d': '7 days',
+  '30d': '30 days',
+  live: (n: number) => (n === 1 ? '1 visitor right now' : `${n} visitors right now`),
+
+  visitors: 'Visitors',
+  visits: 'Visits',
+  pageviews: 'Pageviews',
+  viewsPerVisit: 'Pages per visit',
+  bounceRate: 'Bounce rate',
+  visitDuration: 'Average visit',
+  visitorsNote: 'Counted once per day. Someone who comes back on another day is counted again.',
+  chartTitle: 'Visitors',
+  perHour: 'per hour',
+  perDay: 'per day',
+  chartHelp: 'Use the left and right arrow keys to read each bar.',
+  count: 'Count',
+
+  page: 'Pages',
+  entry: 'Entry pages',
+  exit: 'Exit pages',
+  referrer: 'Sources',
+  utm_source: 'UTM source',
+  utm_medium: 'UTM medium',
+  utm_campaign: 'UTM campaign',
+  country: 'Countries',
+  browser: 'Browsers',
+  os: 'Operating systems',
+  device: 'Devices',
+  event: 'Events',
+  direct: 'Direct / none',
+  noData: 'Nothing yet for this period.',
+
+  installTitle: 'Install the tracking script',
+  installIntro: 'Paste this line just before </head> on every page of',
+  installWaiting: 'No visit recorded yet. Once the script is in place, visits show up here within a minute.',
+  copy: 'Copy',
+  copied: 'Copied',
+};
+
+type Strings = typeof en;
+
+const fr: Strings = {
+  loading: 'Chargement…',
+  error: "Une erreur s'est produite. Réessayez.",
+  email: 'E-mail',
+  password: 'Mot de passe',
+  passwordHint: 'Au moins 10 caractères.',
+  signIn: 'Se connecter',
+  signOut: 'Se déconnecter',
+  invalidLogin: 'E-mail ou mot de passe incorrect.',
+  tooManyAttempts: 'Trop de tentatives. Réessayez dans 15 minutes.',
+
+  setupTitle: 'Configurer Passant',
+  setupIntro: 'Créez le compte propriétaire et ajoutez votre premier site.',
+  domain: 'Domaine du site',
+  domainHint: 'Par exemple : exemple.be',
+  timezone: 'Fuseau horaire du site',
+  timezoneHint: 'Les jours et les heures des rapports suivent ce fuseau.',
+  createAccount: 'Créer le compte',
+  invalid_email: 'Saisissez une adresse e-mail valide.',
+  invalid_password: 'Le mot de passe doit compter au moins 10 caractères.',
+  invalid_domain: 'Saisissez un domaine comme exemple.be, sans https:// ni chemin.',
+  invalid_timezone: 'Choisissez un fuseau horaire dans la liste.',
+  invalid_already_set_up: 'Cette instance est déjà configurée. Connectez-vous.',
+
+  period: 'Période',
+  today: "Aujourd'hui",
+  '7d': '7 jours',
+  '30d': '30 jours',
+  live: (n: number) => (n <= 1 ? `${n} visiteur en ce moment` : `${n} visiteurs en ce moment`),
+
+  visitors: 'Visiteurs',
+  visits: 'Visites',
+  pageviews: 'Pages vues',
+  viewsPerVisit: 'Pages par visite',
+  bounceRate: 'Taux de rebond',
+  visitDuration: 'Durée moyenne',
+  visitorsNote: "Comptés une fois par jour. Une personne qui revient un autre jour est comptée à nouveau.",
+  chartTitle: 'Visiteurs',
+  perHour: 'par heure',
+  perDay: 'par jour',
+  chartHelp: 'Utilisez les flèches gauche et droite pour lire chaque barre.',
+  count: 'Nombre',
+
+  page: 'Pages',
+  entry: "Pages d'entrée",
+  exit: 'Pages de sortie',
+  referrer: 'Sources',
+  utm_source: 'Source UTM',
+  utm_medium: 'Support UTM',
+  utm_campaign: 'Campagne UTM',
+  country: 'Pays',
+  browser: 'Navigateurs',
+  os: "Systèmes d'exploitation",
+  device: 'Appareils',
+  event: 'Événements',
+  direct: 'Accès direct',
+  noData: 'Rien pour cette période.',
+
+  installTitle: 'Installer le script de suivi',
+  installIntro: 'Collez cette ligne juste avant </head> sur chaque page de',
+  installWaiting: "Aucune visite enregistrée pour l'instant. Une fois le script en place, les visites apparaissent ici en moins d'une minute.",
+  copy: 'Copier',
+  copied: 'Copié',
+};
+
+export const lang: 'fr' | 'en' = navigator.language.toLowerCase().startsWith('fr') ? 'fr' : 'en';
+export const t: Strings = lang === 'fr' ? fr : en;
+document.documentElement.lang = lang;
+
+const integer = new Intl.NumberFormat(lang);
+const percent = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 });
+const decimal = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
+const regions = new Intl.DisplayNames([lang], { type: 'region' });
+
+export const fmt = {
+  int: (n: number) => integer.format(n),
+  pct: (ratio: number) => percent.format(ratio),
+  dec: (n: number) => decimal.format(n),
+  duration: (seconds: number) => {
+    const s = Math.round(seconds);
+    return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
+  },
+  country: (code: string) => {
+    try {
+      return regions.of(code) ?? code;
+    } catch {
+      return code;
+    }
+  },
+  path: (path: string) => {
+    try {
+      return decodeURI(path);
+    } catch {
+      return path;
+    }
+  },
+  /** "2026-03-10" → "10 Mar" / "10 mars". Parsed as UTC so the day never shifts. */
+  day: (day: string, long = false) =>
+    new Date(`${day}T00:00:00Z`).toLocaleDateString(lang, {
+      day: 'numeric',
+      month: long ? 'long' : 'short',
+      weekday: long ? 'long' : undefined,
+      timeZone: 'UTC',
+    }),
+  hour: (hh: string) => (lang === 'fr' ? `${Number(hh)} h` : `${hh}:00`),
+};
