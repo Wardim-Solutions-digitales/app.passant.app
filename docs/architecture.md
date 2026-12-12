@@ -48,7 +48,10 @@ cookie and no browser storage is written.
 A session that runs across midnight UTC is continued by also checking the
 hash computed with the previous day's salt.
 
-Unique visitors are exact per day. Over several days they are the sum of the
+Unique visitors are counted per day, with one known gap: the salt changes at
+midnight UTC while days follow the site's time zone, so someone who visits
+before and after midnight UTC, in two separate visits, counts twice in that
+local day. Over several days they are the sum of the
 daily figures: the same person on two days counts twice, because nothing links
 the two hashes.
 
@@ -91,7 +94,8 @@ authenticated:
   Cloudflare location. Its counters live in memory at the edge; no address is
   stored.
 - Paths are cut at 256 characters, campaign tags and event names at 64, bodies
-  at 4 kB, and a session lists at most 100 distinct paths.
+  at 4 kB, and a session details paths for its first 100 pageviews and names
+  for its first 100 events.
 
 A script that omits `Origin` and rotates addresses can still spend the daily
 write quota. Nothing short of authentication stops that, and a tracker cannot

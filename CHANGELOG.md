@@ -20,7 +20,7 @@ First deployable version: one site, one owner account.
 
 ### Added
 
-- Tracking script (528 bytes gzipped): pageviews, single-page apps, custom
+- Tracking script (632 bytes gzipped): pageviews, single-page apps, custom
   events with `passant('name')`. No cookie, nothing written to the browser.
 - Event ingestion into sessions, one D1 row written per event.
 - Daily visitor hash with a salt that is deleted afterwards. No IP stored.
