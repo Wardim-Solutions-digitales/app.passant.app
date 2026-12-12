@@ -4,6 +4,7 @@ import type { Me } from '../shared/types';
 import { ApiError, api } from './api';
 import { Dashboard } from './Dashboard';
 import { t } from './i18n';
+import { Logo } from './Logo';
 
 export function App() {
   const [me, setMe] = useState<Me | null>(null);
@@ -50,6 +51,7 @@ function AuthForm(props: {
   return (
     <main className="auth">
       <form onSubmit={onSubmit} className="card">
+        <Logo size={36} />
         <h1>{props.title}</h1>
         {props.intro && <p className="muted">{props.intro}</p>}
         {props.children}

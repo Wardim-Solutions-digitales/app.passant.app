@@ -4,6 +4,7 @@ import { DIMENSIONS, type Dimension, type Me, PERIODS, type Period, type Row, ty
 import { api } from './api';
 import { Chart } from './Chart';
 import { fmt, t } from './i18n';
+import { Logo } from './Logo';
 
 const REFRESH_MS = 30_000;
 
@@ -40,14 +41,17 @@ export function Dashboard({ me, onSignOut }: { me: Me; onSignOut: () => void }) 
   return (
     <div className="page">
       <header className="top">
-        <div>
-          <h1>{site.domain}</h1>
-          {shown && (
-            <p className="live">
-              <span className={shown.live > 0 ? 'dot on' : 'dot'} aria-hidden="true" />
-              {t.live(shown.live)}
-            </p>
-          )}
+        <div className="brand">
+          <Logo />
+          <div>
+            <h1>{site.domain}</h1>
+            {shown && (
+              <p className="live">
+                <span className={shown.live > 0 ? 'dot on' : 'dot'} aria-hidden="true" />
+                {t.live(shown.live)}
+              </p>
+            )}
+          </div>
         </div>
         <div className="actions">
           <div className="segmented" role="group" aria-label={t.period}>

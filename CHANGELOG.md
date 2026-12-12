@@ -7,6 +7,13 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+### Changed
+
+- Dashboard colours: ink and signal yellow instead of blue. Yellow is kept for
+  the main button; charts use the ink on light backgrounds and yellow on dark
+  ones.
+- New logo, a tally mark, on the sign-in form, the dashboard and the favicon.
+
 ## [0.1.0]
 
 First deployable version: one site, one owner account.
