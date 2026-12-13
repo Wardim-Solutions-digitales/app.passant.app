@@ -11,6 +11,8 @@ import { Field, TimezoneSelect, localTimezone } from './parts';
 export function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [failed, setFailed] = useState(false);
+  // An invitation link: #/invite/<token>. The part after # is never sent to a server.
+  const [invite, setInvite] = useState(() => /^#\/invite\/([0-9a-f]{64})$/.exec(window.location.hash)?.[1]);
 
   const refresh = () =>
     api
@@ -22,6 +24,15 @@ export function App() {
   if (failed) return <p className="center" role="alert">{t.error}</p>;
   if (!me) return <p className="center">{t.loading}</p>;
   if (me.needsSetup) return <Setup onDone={refresh} />;
+  if (invite) {
+    // The link has done its job, or cannot: back to the plain address either way.
+    const leave = () => {
+      window.location.hash = '';
+      setInvite(undefined);
+      return refresh();
+    };
+    return <AcceptInvite token={invite} onDone={leave} />;
+  }
   if (!me.user) return <Login onDone={refresh} />;
   return <Dashboard me={me} onSignOut={() => api.logout().then(refresh)} onSitesChanged={refresh} />;
 }
@@ -100,6 +111,45 @@ function Login({ onDone }: { onDone: () => void }) {
       </Field>
       <Field label={t.password}>
         <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+      </Field>
+    </AuthForm>
+  );
+}
+
+/** The page behind an invitation link: the address is given, the person chooses a password. */
+function AcceptInvite({ token, onDone }: { token: string; onDone: () => void }) {
+  const [email, setEmail] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
+  const [password, setPassword] = useState('');
+  useEffect(() => {
+    api
+      .openInvite(token)
+      .then((invite) => setEmail(invite.email))
+      .catch(() => setGone(true));
+  }, [token]);
+
+  if (gone) {
+    return (
+      <AuthForm title={t.inviteGoneTitle} intro={t.inviteGone} submit={t.signIn} action={async () => undefined} message={() => t.error} onDone={onDone}>
+        {null}
+      </AuthForm>
+    );
+  }
+  if (email === null) return <p className="center">{t.loading}</p>;
+  return (
+    <AuthForm
+      title={t.inviteTitle}
+      intro={t.inviteIntro}
+      submit={t.createAccess}
+      action={() => api.acceptInvite(token, email, password)}
+      message={(e) => (e.code === 'invite' ? t.inviteGone : e.code === 'password' ? t.invalid_password : t.error)}
+      onDone={onDone}
+    >
+      <Field label={t.email}>
+        <input type="email" autoComplete="username" readOnly value={email} />
+      </Field>
+      <Field label={t.password} hint={t.passwordHint}>
+        <input type="password" autoComplete="new-password" required minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} />
       </Field>
     </AuthForm>
   );

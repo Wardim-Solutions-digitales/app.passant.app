@@ -6,7 +6,7 @@ import { fmt, t } from './i18n';
 import { Field, PageHead, Tiles, TimezoneSelect, localTimezone, refreshOf, usePolled } from './parts';
 
 /** Every site of the account on one page: the totals, then a card per site. */
-export function Overview(props: { period: Period; onPeriod: (period: Period) => void; onAdded: (site: SiteInfo) => void }) {
+export function Overview(props: { period: Period; onPeriod: (period: Period) => void; canAdd: boolean; onAdded: (site: SiteInfo) => void }) {
   const { period } = props;
   const { data, stale, failed } = usePolled(period, () => api.overview(period), refreshOf(period));
   const sites = data?.sites ?? [];
@@ -35,7 +35,7 @@ export function Overview(props: { period: Period; onPeriod: (period: Period) => 
               </li>
             ))}
           </ul>
-          <AddSite onAdded={props.onAdded} />
+          {props.canAdd && <AddSite onAdded={props.onAdded} />}
         </main>
       )}
     </>

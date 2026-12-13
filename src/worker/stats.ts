@@ -8,6 +8,7 @@
  */
 
 import { DIMENSIONS, type Dimension, type Metrics, type Overview, type Period, type Range, type Row, type Stats, type Step } from '../shared/types';
+import { MAY_READ } from './access';
 import { SESSION_GAP } from './ingest';
 import { localParts, monthStart, shiftDay, yearBefore } from './time';
 
@@ -186,13 +187,13 @@ const summary = (hourly: boolean) => `
   UNION ALL SELECT 'live', '', COUNT(DISTINCT visitor), 0, 0 FROM sessions
     WHERE site_id = ?1 AND day IN (?3, ?5) AND last_ts >= ?6`;
 
-/** The headline figures of every site the user can see, in name order. */
+/** The headline figures of every site the user may read, in name order. */
 export async function getOverview(db: D1Database, userId: number, period: Period, now: number): Promise<Overview> {
   const { results: sites } = await db
     .prepare(
       `SELECT s.id, s.domain, s.timezone, s.rolled_day FROM sites s
        JOIN memberships m ON m.org_id = s.org_id
-       WHERE m.user_id = ? ORDER BY s.domain`,
+       WHERE m.user_id = ? AND ${MAY_READ} ORDER BY s.domain`,
     )
     .bind(userId)
     .all<SiteRow>();

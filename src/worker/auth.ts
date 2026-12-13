@@ -58,16 +58,16 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return actual.byteLength === expected.byteLength && crypto.subtle.timingSafeEqual(actual, expected);
 }
 
-const iterationsOf = (env: Env) => Math.max(1000, Number(env.PBKDF2_ITERATIONS) || 15000);
+export const iterationsOf = (env: Env) => Math.max(1000, Number(env.PBKDF2_ITERATIONS) || 15000);
 
 // ── Cookie signing key ──────────────────────────────────────────────────────
 
 // Read on every request, never cached: if the owner wipes the database and
 // sets the instance up again, cookies signed with the old key must die at once.
-const cookieSecret = (db: D1Database) =>
+export const cookieSecret = (db: D1Database) =>
   db.prepare("SELECT value FROM settings WHERE key = 'cookie_secret'").first<string>('value');
 
-async function signIn(c: AppContext, secret: string, user: { id: number; token_version: number }): Promise<void> {
+export async function signIn(c: AppContext, secret: string, user: { id: number; token_version: number }): Promise<void> {
   const expires = Math.floor(Date.now() / 1000) + SESSION_TTL;
   await setSignedCookie(c, COOKIE, `${user.id}.${user.token_version}.${expires}`, secret, {
     httpOnly: true,
@@ -105,7 +105,7 @@ export async function currentUser(c: AppContext): Promise<User | null> {
 
 // ── First-run setup ─────────────────────────────────────────────────────────
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const DOMAIN = /^(localhost|[a-z0-9-]+(\.[a-z0-9-]+)+)$/;
 
 export const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');

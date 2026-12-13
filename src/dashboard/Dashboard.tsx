@@ -4,6 +4,7 @@ import type { Me, Period } from '../shared/types';
 import { t } from './i18n';
 import { Logo } from './Logo';
 import { Overview } from './Overview';
+import { People } from './People';
 import { SitePage, TABS } from './SitePage';
 import { SiteSwitcher } from './SiteSwitcher';
 import { THEMES, setTheme, storedTheme } from './theme';
@@ -15,6 +16,7 @@ const onHashChange = (notify: () => void) => {
   return () => window.removeEventListener('hashchange', notify);
 };
 const ALL = '#/sites';
+const PEOPLE = '#/people';
 const pathOf = (siteId: number) => `#/site/${siteId}`;
 
 export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged: () => Promise<unknown> }) {
@@ -23,6 +25,9 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
   // Kept here so the period survives a move from one page to another.
   const [period, setPeriod] = useState<Period>('today');
   const [theme, pickTheme] = useState(storedTheme);
+
+  const owner = me.user?.role === 'owner';
+  const people = owner && hash === PEOPLE;
 
   const [, wantedId, wantedTab] = /^#\/site\/(\d+)(?:\/(\w+))?$/.exec(hash) ?? [];
   const wanted = Number(wantedId);
@@ -36,7 +41,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
         <div className="appbar-inner">
           <a className="wordmark" href={ALL}><Logo size={24} /> Passant</a>
           {/* Read as a path: every site, then the one being read. */}
-          <a className="crumb" href={ALL} aria-current={site ? undefined : 'page'}>{t.allSites}</a>
+          <a className="crumb" href={ALL} aria-current={site || people ? undefined : 'page'}>{t.allSites}</a>
           <span className="crumb-sep" aria-hidden="true">/</span>
           <SiteSwitcher
             sites={me.sites}
@@ -47,6 +52,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
             }}
           />
           <div className="account">
+            {owner && <a className="crumb" href={PEOPLE} aria-current={people ? 'page' : undefined}>{t.access}</a>}
             <span className="muted">{me.user?.email}</span>
             <button type="button" className="quiet" onClick={props.onSignOut}>{t.signOut}</button>
           </div>
@@ -54,12 +60,15 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
       </header>
 
       <div className="page">
-        {site ? (
+        {people ? (
+          <People sites={me.sites} me={me.user!.email} />
+        ) : site ? (
           <SitePage key={site.id} site={site} tab={tab} period={period} onPeriod={setPeriod} />
         ) : (
           <Overview
             period={period}
             onPeriod={setPeriod}
+            canAdd={owner}
             // The new site opens on its own page, where the script to paste is waiting.
             onAdded={(added) => props.onSitesChanged().then(() => void (window.location.hash = pathOf(added.id)))}
           />

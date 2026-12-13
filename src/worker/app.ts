@@ -3,7 +3,8 @@ import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
 
-import { type Me, PERIODS, type Period, type SiteInfo } from '../shared/types';
+import { type Me, PERIODS, type Period, type Role, type SiteInfo } from '../shared/types';
+import { MAY_READ, acceptInvite, cancelInvite, createInvite, listPeople, owner, readInvite, removePerson, updatePerson } from './access';
 import { type AppEnv, DOMAIN, currentUser, login, setup, signOut, text } from './auth';
 import { collect, normalizeDomain } from './ingest';
 import { type SiteRow, getOverview, getStats } from './stats';
@@ -37,14 +38,17 @@ app.get('/api/me', async (c) => {
     const anyone = await c.env.DB.prepare('SELECT 1 FROM users LIMIT 1').first();
     return c.json<Me>({ needsSetup: !anyone, user: null, sites: [] });
   }
-  const { results } = await c.env.DB.prepare(
-    `SELECT s.id, s.domain, s.timezone FROM sites s
-     JOIN memberships m ON m.org_id = s.org_id
-     WHERE m.user_id = ? ORDER BY s.domain`,
-  )
-    .bind(user.id)
-    .all<SiteInfo>();
-  return c.json<Me>({ needsSetup: false, user: { email: user.email }, sites: results });
+  const [sites, membership] = await c.env.DB.batch<Record<string, unknown>>([
+    c.env.DB.prepare(
+      `SELECT s.id, s.domain, s.timezone FROM sites s
+       JOIN memberships m ON m.org_id = s.org_id
+       WHERE m.user_id = ? AND ${MAY_READ} ORDER BY s.domain`,
+    ).bind(user.id),
+    // 'owner' sorts before 'viewer'.
+    c.env.DB.prepare('SELECT role FROM memberships WHERE user_id = ? ORDER BY role LIMIT 1').bind(user.id),
+  ]);
+  const role = (membership!.results[0]?.role as Role | undefined) ?? 'viewer';
+  return c.json<Me>({ needsSetup: false, user: { email: user.email, role }, sites: sites!.results as unknown as SiteInfo[] });
 });
 
 app.post('/api/setup', setup);
@@ -56,8 +60,8 @@ app.post('/api/logout', async (c) => {
 
 /** Follow one more site. Only an owner can, and only in their own organisation. */
 app.post('/api/sites', async (c) => {
-  const user = await currentUser(c);
-  if (!user) return c.json({ error: 'unauthorized' }, 401);
+  const who = await owner(c);
+  if (who instanceof Response) return who;
 
   const body = (await c.req.json().catch(() => ({}))) as { domain?: unknown; timezone?: unknown };
   // People paste full addresses; keep only the host.
@@ -66,16 +70,11 @@ app.post('/api/sites', async (c) => {
   if (!DOMAIN.test(domain)) return c.json({ error: 'domain' }, 400);
   if (!isTimezone(timezone)) return c.json({ error: 'timezone' }, 400);
 
-  const org = await c.env.DB.prepare("SELECT org_id FROM memberships WHERE user_id = ? AND role = 'owner' ORDER BY org_id LIMIT 1")
-    .bind(user.id)
-    .first<number>('org_id');
-  if (!org) return c.json({ error: 'forbidden' }, 403);
-
   try {
     const site = await c.env.DB.prepare(
       'INSERT INTO sites (org_id, domain, timezone, created_at) VALUES (?, ?, ?, ?) RETURNING id, domain, timezone',
     )
-      .bind(org, domain, timezone, Math.floor(Date.now() / 1000))
+      .bind(who.org, domain, timezone, Math.floor(Date.now() / 1000))
       .first<SiteInfo>();
     return c.json({ site });
   } catch (error) {
@@ -102,11 +101,11 @@ app.get('/api/sites/:id/stats', async (c) => {
   const period = c.req.query('period') as Period;
   if (!PERIODS.includes(period)) return c.json({ error: 'period' }, 400);
 
-  // The only way to a site: it must belong to an organisation the user is in.
+  // The only way to a site: the user must own its organisation, or have been given it.
   const site = await c.env.DB.prepare(
     `SELECT s.id, s.domain, s.timezone, s.rolled_day FROM sites s
      JOIN memberships m ON m.org_id = s.org_id
-     WHERE s.id = ? AND m.user_id = ?`,
+     WHERE s.id = ? AND m.user_id = ? AND ${MAY_READ}`,
   )
     .bind(Number(c.req.param('id')) || 0, user.id)
     .first<SiteRow>();
@@ -114,5 +113,15 @@ app.get('/api/sites/:id/stats', async (c) => {
 
   return c.json(await getStats(c.env.DB, site, period, Math.floor(Date.now() / 1000)));
 });
+
+// Who has access: read and changed by owners only (access.ts checks it).
+app.get('/api/people', listPeople);
+app.put('/api/people/:id', updatePerson);
+app.delete('/api/people/:id', removePerson);
+app.post('/api/invites', createInvite);
+app.delete('/api/invites', cancelInvite);
+// The two calls of someone who holds an invitation link, before they have an account.
+app.post('/api/invites/open', readInvite);
+app.post('/api/invites/accept', acceptInvite);
 
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));

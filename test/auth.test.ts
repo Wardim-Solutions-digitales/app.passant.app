@@ -16,7 +16,7 @@ describe('first-run setup', () => {
     const me = await (await call('/api/me', { cookie })).json();
     expect(me).toEqual({
       needsSetup: false,
-      user: { email: OWNER.email },
+      user: { email: OWNER.email, role: 'owner' },
       sites: [{ id: 1, domain: 'example.com', timezone: 'Europe/Brussels' }],
     });
   });
@@ -59,7 +59,7 @@ describe('sessions', () => {
     expect(response.headers.get('set-cookie')).toMatch(/SameSite=Lax/i);
     expect(response.headers.get('set-cookie')).toMatch(/Secure/i);
     const me = (await (await call('/api/me', { cookie: cookieOf(response) })).json()) as { user: unknown };
-    expect(me.user).toEqual({ email: OWNER.email });
+    expect(me.user).toEqual({ email: OWNER.email, role: 'owner' });
   });
 
   it('rejects a wrong password and an unknown email the same way', async () => {

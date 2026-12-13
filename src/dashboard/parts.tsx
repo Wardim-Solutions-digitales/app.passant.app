@@ -103,6 +103,19 @@ export function Tiles({ tiles }: { tiles: Tile[] }) {
   );
 }
 
+/** A line to copy: a script tag, a link. */
+export function Snippet({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="snippet">
+      <code>{code}</code>
+      <button type="button" onClick={() => navigator.clipboard.writeText(code).then(() => setCopied(true))}>
+        {copied ? t.copied : t.copy}
+      </button>
+    </div>
+  );
+}
+
 export function Field(props: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="field">

@@ -1,5 +1,5 @@
 import { stretchPassword } from '../shared/password';
-import type { Me, Overview, Period, SetupInput, SiteInfo, SiteInput, Stats } from '../shared/types';
+import type { Me, Overview, People, Period, Role, SetupInput, SiteInfo, SiteInput, Stats } from '../shared/types';
 
 export class ApiError extends Error {
   constructor(
@@ -31,5 +31,14 @@ export const api = {
   logout: () => request<{ ok: true }>('/api/logout', undefined, 'POST'),
   overview: (period: Period) => request<Overview>(`/api/overview?period=${period}`),
   addSite: (input: SiteInput) => request<{ site: SiteInfo }>('/api/sites', input),
+  people: () => request<People>('/api/people'),
+  invite: (input: { email: string; role: Role; sites: number[] }) => request<{ token: string }>('/api/invites', input),
+  cancelInvite: (email: string) => request<{ ok: true }>('/api/invites', { email }, 'DELETE'),
+  updatePerson: (id: number, sites: number[]) => request<{ ok: true }>(`/api/people/${id}`, { sites }, 'PUT'),
+  removePerson: (id: number) => request<{ ok: true }>(`/api/people/${id}`, undefined, 'DELETE'),
+  // The token travels in the body, never in an address a server would log.
+  openInvite: (token: string) => request<{ email: string }>('/api/invites/open', { token }),
+  acceptInvite: async (token: string, email: string, password: string) =>
+    request<{ ok: true }>('/api/invites/accept', { token, password: await stretchPassword(email, password) }),
   stats: (siteId: number, period: Period) => request<Stats>(`/api/sites/${siteId}/stats?period=${period}`),
 };

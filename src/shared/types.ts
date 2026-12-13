@@ -9,8 +9,34 @@ export interface SiteInfo {
 export interface Me {
   /** True until the first-run wizard has created the owner. */
   needsSetup: boolean;
-  user: { email: string } | null;
+  user: { email: string; role: Role } | null;
+  /** The sites this user may read. */
   sites: SiteInfo[];
+}
+
+/** An owner reads every site and manages access; a viewer reads the sites they were given. */
+export type Role = 'owner' | 'viewer';
+
+export interface Person {
+  id: number;
+  email: string;
+  role: Role;
+  /** The sites a viewer reads. Empty for an owner, who reads them all. */
+  sites: number[];
+}
+
+/** An invitation nobody has accepted yet. */
+export interface Invite {
+  email: string;
+  role: Role;
+  sites: number[];
+  /** Unix seconds. */
+  expiresAt: number;
+}
+
+export interface People {
+  people: Person[];
+  invites: Invite[];
 }
 
 export interface SiteInput {

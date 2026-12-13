@@ -5,7 +5,7 @@ import { api } from './api';
 import { Chart } from './Chart';
 import { Globe, type Mark } from './Globe';
 import { fmt, t } from './i18n';
-import { PageHead, Tiles, refreshOf, usePolled } from './parts';
+import { PageHead, Snippet, Tiles, refreshOf, usePolled } from './parts';
 import { placeOf } from './places';
 
 /** The sections of a site, in the order of the bar. The first is the home of the site. */
@@ -247,18 +247,6 @@ function Rows(props: { stats: Stats; dim: Dimension; limit?: number; full?: bool
       </table>
       {full && rows.length >= 100 && <p className="muted empty">{t.firstRows}</p>}
     </>
-  );
-}
-
-function Snippet({ code }: { code: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="snippet">
-      <code>{code}</code>
-      <button type="button" onClick={() => navigator.clipboard.writeText(code).then(() => setCopied(true))}>
-        {copied ? t.copied : t.copy}
-      </button>
-    </div>
   );
 }
 
