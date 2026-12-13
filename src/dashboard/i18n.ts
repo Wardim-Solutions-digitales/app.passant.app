@@ -28,6 +28,14 @@ const en = {
   invalid_domain: 'Enter a domain such as example.com, without https:// or a path.',
   invalid_timezone: 'Choose a time zone from the list.',
   invalid_already_set_up: 'This instance is already set up. Sign in instead.',
+  invalid_domain_taken: 'This domain is already followed on this instance.',
+  invalid_forbidden: 'Only an owner can add a site.',
+
+  site: 'Site',
+  allSites: 'All sites',
+  addSite: 'Add a site',
+  add: 'Add',
+  noneYet: 'None yet',
 
   period: 'Period',
   today: 'Today',
@@ -102,6 +110,14 @@ const fr: Strings = {
   invalid_domain: 'Saisissez un domaine comme exemple.be, sans https:// ni chemin.',
   invalid_timezone: 'Choisissez un fuseau horaire dans la liste.',
   invalid_already_set_up: 'Cette instance est déjà configurée. Connectez-vous.',
+  invalid_domain_taken: 'Ce domaine est déjà suivi sur cette instance.',
+  invalid_forbidden: 'Seul un propriétaire peut ajouter un site.',
+
+  site: 'Site',
+  allSites: 'Tous les sites',
+  addSite: 'Ajouter un site',
+  add: 'Ajouter',
+  noneYet: "Aucun pour l'instant",
 
   period: 'Période',
   today: "Aujourd'hui",

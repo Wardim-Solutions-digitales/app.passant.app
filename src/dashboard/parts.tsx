@@ -1,0 +1,112 @@
+import { type ReactNode, useEffect, useState } from 'react';
+
+import { PERIODS, type Period } from '../shared/types';
+import { t } from './i18n';
+
+const REFRESH_MS = 30_000;
+
+/**
+ * Loads now, then every 30 seconds while the tab is visible. `key` names what
+ * is being loaded: until an answer for that key arrives, `data` is null, so a
+ * page never shows the figures of the previous period or site.
+ */
+export function usePolled<T>(key: string, load: () => Promise<T>): { data: T | null; failed: boolean } {
+  const [answer, setAnswer] = useState<{ key: string; data: T } | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    const run = () => {
+      // No point refreshing a tab nobody is looking at.
+      if (document.hidden) return;
+      load()
+        .then((data) => current && (setAnswer({ key, data }), setFailed(false)))
+        .catch(() => current && setFailed(true));
+    };
+    run();
+    const timer = setInterval(run, REFRESH_MS);
+    document.addEventListener('visibilitychange', run);
+    return () => {
+      current = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', run);
+    };
+  }, [key]);
+
+  return { data: answer?.key === key ? answer.data : null, failed };
+}
+
+/** Title of a page, who is there now, and the period the figures cover. */
+export function PageHead(props: { title: string; live: number | null; period: Period; onPeriod: (period: Period) => void }) {
+  return (
+    <div className="top">
+      <div>
+        <h1>{props.title}</h1>
+        {props.live !== null && (
+          <p className="live">
+            <span className={props.live > 0 ? 'dot on' : 'dot'} aria-hidden="true" />
+            {t.live(props.live)}
+          </p>
+        )}
+      </div>
+      <div className="segmented" role="group" aria-label={t.period}>
+        {PERIODS.map((p) => (
+          <button key={p} type="button" aria-pressed={p === props.period} onClick={() => props.onPeriod(p)}>
+            {t[p]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export interface Tile {
+  label: string;
+  value: string;
+  /** Explains the figure, behind an information mark. */
+  note?: string;
+  /** A short line under the figure. */
+  sub?: string;
+  /** The tile that matters most on the page. */
+  key?: boolean;
+}
+
+export function Tiles({ tiles }: { tiles: Tile[] }) {
+  return (
+    <dl className="tiles">
+      {tiles.map((tile) => (
+        <div key={tile.label} className={tile.key ? 'tile key' : 'tile'}>
+          <dt>
+            {tile.label}
+            {tile.note && <abbr title={tile.note} aria-label={tile.note}> ⓘ</abbr>}
+          </dt>
+          <dd>{tile.value}</dd>
+          {tile.sub && <dd className="tile-sub">{tile.sub}</dd>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function Field(props: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="field">
+      <span>{props.label}</span>
+      {props.children}
+      {props.hint && <small className="muted">{props.hint}</small>}
+    </label>
+  );
+}
+
+const timezones = Intl.supportedValuesOf('timeZone');
+export const localTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+export function TimezoneSelect({ value, onChange }: { value: string; onChange: (timezone: string) => void }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      {(timezones.includes(value) ? timezones : [value, ...timezones]).map((zone) => (
+        <option key={zone}>{zone}</option>
+      ))}
+    </select>
+  );
+}

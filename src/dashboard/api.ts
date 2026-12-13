@@ -1,5 +1,5 @@
 import { stretchPassword } from '../shared/password';
-import type { Me, Period, SetupInput, Stats } from '../shared/types';
+import type { Me, Overview, Period, SetupInput, SiteInfo, SiteInput, Stats } from '../shared/types';
 
 export class ApiError extends Error {
   constructor(
@@ -29,5 +29,7 @@ export const api = {
   login: async (email: string, password: string) =>
     request<{ ok: true }>('/api/login', { email, password: await stretchPassword(email, password) }),
   logout: () => request<{ ok: true }>('/api/logout', undefined, 'POST'),
+  overview: (period: Period) => request<Overview>(`/api/overview?period=${period}`),
+  addSite: (input: SiteInput) => request<{ site: SiteInfo }>('/api/sites', input),
   stats: (siteId: number, period: Period) => request<Stats>(`/api/sites/${siteId}/stats?period=${period}`),
 };

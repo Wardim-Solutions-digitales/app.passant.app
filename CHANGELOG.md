@@ -7,8 +7,19 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+### Added
+
+- Several sites on one account: `POST /api/sites` lets an owner add a site,
+  and the product bar switches between them.
+- An "All sites" page with the totals and one card per site (visitors, visits,
+  events, who is there now), served by `GET /api/overview`.
+- The events of a site are totalled (`events` in the statistics) and shown in
+  a headline tile with the most frequent names.
+
 ### Changed
 
+- A site's page opens on four headline figures; pages per visit, bounce rate
+  and average visit sit on a line under them.
 - Dashboard restyled after the public site: Inter and Fraunces typefaces, an
   ink product bar holding the account, pill buttons and period selector.
 - Breakdowns grouped into five tabbed cards instead of twelve. Events sit next

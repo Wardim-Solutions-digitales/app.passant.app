@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 
 import type { Me } from '../shared/types';
 import { ApiError, api } from './api';
@@ -6,6 +6,7 @@ import { Dashboard } from './Dashboard';
 import { Globe } from './Globe';
 import { t } from './i18n';
 import { Logo } from './Logo';
+import { Field, TimezoneSelect, localTimezone } from './parts';
 
 export function App() {
   const [me, setMe] = useState<Me | null>(null);
@@ -22,7 +23,7 @@ export function App() {
   if (!me) return <p className="center">{t.loading}</p>;
   if (me.needsSetup) return <Setup onDone={refresh} />;
   if (!me.user) return <Login onDone={refresh} />;
-  return <Dashboard me={me} onSignOut={() => api.logout().then(refresh)} />;
+  return <Dashboard me={me} onSignOut={() => api.logout().then(refresh)} onSitesChanged={refresh} />;
 }
 
 const SOURCE = 'https://github.com/Wardim-Solutions-digitales/app.passant.app';
@@ -35,7 +36,7 @@ function AuthForm(props: {
   action: () => Promise<unknown>;
   message: (error: ApiError) => string;
   onDone: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -82,16 +83,6 @@ function AuthForm(props: {
   );
 }
 
-function Field(props: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <label className="field">
-      <span>{props.label}</span>
-      {props.children}
-      {props.hint && <small className="muted">{props.hint}</small>}
-    </label>
-  );
-}
-
 function Login({ onDone }: { onDone: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -114,13 +105,11 @@ function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
-const timezones = Intl.supportedValuesOf('timeZone');
-
 function Setup({ onDone }: { onDone: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [domain, setDomain] = useState('');
-  const [timezone, setTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const [timezone, setTimezone] = useState(localTimezone);
 
   // People paste full URLs; keep only the host.
   const host = domain.trim().replace(/^https?:\/\//i, '').replace(/[/?#].*$/, '');
@@ -144,11 +133,7 @@ function Setup({ onDone }: { onDone: () => void }) {
         <input type="text" inputMode="url" autoCapitalize="none" spellCheck={false} required value={domain} onChange={(e) => setDomain(e.target.value)} />
       </Field>
       <Field label={t.timezone} hint={t.timezoneHint}>
-        <select value={timezone} onChange={(e) => setTimezone(e.target.value)}>
-          {(timezones.includes(timezone) ? timezones : [timezone, ...timezones]).map((zone) => (
-            <option key={zone}>{zone}</option>
-          ))}
-        </select>
+        <TimezoneSelect value={timezone} onChange={setTimezone} />
       </Field>
     </AuthForm>
   );

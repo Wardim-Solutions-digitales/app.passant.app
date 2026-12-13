@@ -9,9 +9,10 @@ one D1 database. Deploy it on your own account, free plan included.
 - **One row written per event**, so a small site fits the D1 free plan.
 - Interface in English and French.
 
-> **Status: phase 1.** One site, one owner account, three periods (today, 7
-> days, 30 days). Multiple sites and users, filters, goals, public dashboards,
-> CSV export, e-mail reports and the hosted service come in later phases.
+> **Status: phase 2 in progress.** Several sites on one owner account, with a
+> page that shows them all, and three periods (today, 7 days, 30 days). More
+> users and roles, filters, goals, public dashboards, CSV export, e-mail
+> reports and the hosted service come in later phases.
 
 ## Deploy
 
@@ -47,6 +48,11 @@ The dashboard shows the exact line to paste before `</head>`:
 
 The site's domain must match the one you registered (`www.` is ignored). Visits
 appear in the dashboard within a minute.
+
+To follow another site, open **All sites** and choose **Add a site**: the same
+line goes on that site too, and each site keeps its own time zone. The
+overview reads one query per site, so on the Workers free plan (50 queries per
+request) it holds about 45 sites.
 
 Custom events:
 
