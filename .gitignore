@@ -4,5 +4,7 @@ dist/
 .dev.vars
 .env
 *.log
+# Written by scripts/import-edgemetry.mjs: it holds the figures of real sites.
+edgemetry-import*.sql
 .DS_Store
 .claude/
