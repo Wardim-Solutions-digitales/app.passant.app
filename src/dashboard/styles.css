@@ -110,6 +110,8 @@ button.quiet:hover { color: var(--text); }
 
 /* Dashboard */
 .appbar-inner, .page { max-width: 74rem; margin: 0 auto; padding-inline: clamp(1rem, 3vw, 1.5rem); }
+/* Stays in reach on a long page: the way to another site is always one key away. */
+.appbar { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); }
 .appbar-inner { display: flex; align-items: center; gap: 1rem; min-height: 3.5rem; }
 a.wordmark { text-decoration: none; }
 .crumb { flex: none; padding: 0.3rem 0.1rem; color: var(--muted); font-size: 0.9rem; text-decoration: none; }
@@ -117,7 +119,7 @@ a.wordmark { text-decoration: none; }
 .crumb-sep { color: var(--line); margin-inline: -0.4rem; }
 /* Site switcher: a field to type in, then the sites; made for a long list. */
 .switch { position: relative; flex: 0 1 auto; min-width: 0; margin-right: auto; }
-.switcher { display: flex; align-items: center; gap: 0.6rem; max-width: 100%; padding: 0.35rem 0.5rem 0.35rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 0.9rem; }
+.switcher { display: flex; align-items: center; gap: 0.6rem; max-width: 100%; min-height: 2rem; padding: 0.25rem 0.5rem 0.25rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 0.9rem; }
 .switcher:hover, .switcher[aria-expanded='true'] { border-color: var(--muted); }
 .switcher-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .switcher kbd { flex: none; padding: 0.05rem 0.4rem; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font: inherit; font-size: 0.75rem; }
@@ -130,24 +132,34 @@ a.wordmark { text-decoration: none; }
 .switch-panel li.all[aria-selected='true'] { color: var(--text); }
 .switch-panel .here { color: var(--strike); }
 .switch-panel p { padding: 0.6rem 0.7rem 0.3rem; }
-@media (prefers-reduced-motion: reduce) { .switch-panel { animation: none; } }
-.account { display: flex; align-items: center; gap: 0.25rem; min-width: 0; font-size: 0.9rem; }
-.account button { flex: none; white-space: nowrap; }
-.account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Narrow screens: the mark alone, so the site list and the sign-out button fit. */
+/* End of the bar: two controls of the same height, the theme and the account. */
+.bar-end { display: flex; flex: none; align-items: center; gap: 0.75rem; }
+.theme-switch { display: flex; gap: 1px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.theme-switch button { display: grid; place-items: center; width: 1.875rem; height: 1.625rem; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); transition: color 0.15s, background-color 0.15s; }
+.theme-switch button:hover { color: var(--text); }
+/* The yellow stays with the mark and the account: one accent at each end of the bar. */
+.theme-switch button[aria-pressed='true'] { background: var(--line); color: var(--text); }
+.menu { position: relative; }
+.avatar { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: var(--action); color: var(--action-ink); font-size: 0.85rem; font-weight: 700; transition: box-shadow 0.15s; }
+.avatar:hover, .avatar[aria-expanded='true'] { box-shadow: 0 0 0 3px rgb(255 214 10 / 0.25); }
+.menu-panel { position: absolute; z-index: 10; top: calc(100% + 0.5rem); right: 0; width: min(16rem, calc(100vw - 2rem)); padding: 0.4rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); font-size: 0.9rem; animation: panel-in 0.14s ease-out both; }
+.menu-who { display: grid; gap: 0.1rem; margin-bottom: 0.4rem; padding: 0.5rem 0.7rem 0.7rem; border-bottom: 1px solid var(--line); }
+.menu-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.menu-who small { color: var(--muted); font-size: 0.8rem; }
+.menu-panel a, .menu-panel button { display: flex; align-items: center; gap: 0.65rem; width: 100%; padding: 0.5rem 0.7rem; border: 0; border-radius: 8px; background: none; text-align: left; text-decoration: none; }
+.menu-panel a:hover, .menu-panel button:hover, .menu-panel a[aria-current] { background: var(--line); }
+.menu-panel :focus-visible { outline-offset: -2px; }
+.menu-panel svg { flex: none; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .switch-panel, .menu-panel { animation: none; } .theme-switch button, .avatar { transition: none; } }
+/* Narrow screens: the mark alone, so the site list keeps its room. */
 @media (max-width: 34rem) {
-  .account span { display: none; }
+  .appbar-inner, .bar-end { gap: 0.6rem; }
   .appbar .wordmark { gap: 0; font-size: 0; }
   .crumb, .crumb-sep, .switcher kbd { display: none; }
-  /* The way to the access page has no other door on a phone. With the
-     address hidden nothing here can shrink: the site's name gives way instead. */
-  .account .crumb { display: inline; }
-  .account { flex: none; }
   .switch { position: static; }
   .switch-panel { top: 3.75rem; left: 1rem; right: 1rem; width: auto; }
 }
 .page { padding-block: 1.75rem 3rem; }
-.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 0.75rem; max-width: 74rem; margin: 0 auto; padding: 0 clamp(1rem, 3vw, 1.5rem) 2rem; font-size: 0.9rem; }
 main { display: grid; gap: 1rem; }
 .top { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: end; justify-content: space-between; margin-bottom: 1.25rem; }
 .top h1 { font: 500 clamp(1.75rem, 4vw, 2.25rem)/1.1 var(--display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
@@ -267,7 +279,8 @@ main { display: grid; gap: 1rem; }
   .cards > :first-child { grid-column: span 6; }
 }
 @media (max-width: 40rem) {
-  .cards > * { grid-column: span 6; }
+  /* :nth-child(n) to outweigh the rule that halves the first two cards. */
+  .cards > :nth-child(n) { grid-column: span 6; }
 }
 .tabs { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; }
 .tabs button { padding: 0 0 0.2rem; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }

@@ -14,7 +14,6 @@ files in `migrations/` and are applied by `npm run deploy`.
 - On a site's page, each headline figure shows its change against the period
   before, when the site's history covers that period; the dates of both
   periods are written under the figures.
-
 - Filters: clicking a row of any table counts every figure of the site over
   the visits that match, and several filters combine. Filters read the visits
   Passant counted itself, not days imported from another tool; the dashboard
@@ -22,8 +21,7 @@ files in `migrations/` and are applied by `npm run deploy`.
 - Viewers: an owner invites someone by link, as an owner or as a viewer of
   chosen sites, and manages it all on a new Access page. A viewer reads
   those sites and nothing else. See "Giving someone access" in the README.
-- A choice of theme at the bottom of every page: light, dark, or the one of
-  the device.
+- A choice of theme in the top bar: light, dark, or the one of the device.
 
 ### Changed
 
@@ -32,6 +30,13 @@ files in `migrations/` and are applied by `npm run deploy`.
   read per day.
 - The database gains two tables (`site_access`, `invites`). `npm run deploy`
   applies the migration.
+- The top bar stays in place while the page scrolls, and the account (address,
+  role, access page, sign out) sits behind one button.
+
+### Fixed
+
+- On a phone, the second card of a site's overview was half as wide as the
+  others and its link spilled out of it.
 
 ## [0.3.0] - 2026-12-13
 

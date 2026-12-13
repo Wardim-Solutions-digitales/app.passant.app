@@ -152,7 +152,8 @@ An **owner** reads every site, adds sites and decides who else comes in. A
 **viewer** reads the sites you choose for them and nothing else, which is
 what a client needs.
 
-Open **Access**, enter the person's email address, choose the role and, for a
+Open **Access** from the round button at the end of the top bar, enter the
+person's email address, choose the role and, for a
 viewer, the sites. Passant gives you a link to send yourself: a self-hosted
 instance sends no email. The link works once, for seven days; the person
 chooses their own password. From the same page you can change a viewer's

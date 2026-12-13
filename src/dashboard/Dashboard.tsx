@@ -1,7 +1,9 @@
 import { useState, useSyncExternalStore } from 'react';
 
 import type { Me, Period } from '../shared/types';
+import { AccountMenu } from './AccountMenu';
 import { t } from './i18n';
+import { Icon } from './icons';
 import { Logo } from './Logo';
 import { Overview } from './Overview';
 import { People } from './People';
@@ -24,7 +26,6 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
   const hash = useSyncExternalStore(onHashChange, () => window.location.hash);
   // Kept here so the period survives a move from one page to another.
   const [period, setPeriod] = useState<Period>('today');
-  const [theme, pickTheme] = useState(storedTheme);
 
   const owner = me.user?.role === 'owner';
   const people = owner && hash === PEOPLE;
@@ -51,10 +52,16 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
               window.location.hash = !picked ? ALL : tab === TABS[0] ? pathOf(picked.id) : `${pathOf(picked.id)}/${tab}`;
             }}
           />
-          <div className="account">
-            {owner && <a className="crumb" href={PEOPLE} aria-current={people ? 'page' : undefined}>{t.access}</a>}
-            <span className="muted">{me.user?.email}</span>
-            <button type="button" className="quiet" onClick={props.onSignOut}>{t.signOut}</button>
+          <div className="bar-end">
+            <ThemeSwitch />
+            <AccountMenu email={me.user!.email} role={me.user!.role} onSignOut={props.onSignOut}>
+              {owner && (
+                <a href={PEOPLE} aria-current={people ? 'page' : undefined}>
+                  <Icon name="people" />
+                  {t.access}
+                </a>
+              )}
+            </AccountMenu>
           </div>
         </div>
       </header>
@@ -74,17 +81,21 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
           />
         )}
       </div>
-
-      <footer className="foot">
-        <span id="theme-label" className="muted">{t.theme}</span>
-        <div className="segmented" role="group" aria-labelledby="theme-label">
-          {THEMES.map((name) => (
-            <button key={name} type="button" aria-pressed={name === theme} onClick={() => (setTheme(name), pickTheme(name))}>
-              {t[`theme_${name}`]}
-            </button>
-          ))}
-        </div>
-      </footer>
     </>
+  );
+}
+
+/** Light, dark, or as the device says: three icons, the one in force pressed. */
+function ThemeSwitch() {
+  const [theme, pickTheme] = useState(storedTheme);
+  return (
+    <div className="theme-switch" role="group" aria-label={t.theme}>
+      {THEMES.map((name) => (
+        <button key={name} type="button" aria-pressed={name === theme} title={t[`theme_${name}`]} onClick={() => (setTheme(name), pickTheme(name))}>
+          <Icon name={name} />
+          <span className="sr-only">{t[`theme_${name}`]}</span>
+        </button>
+      ))}
+    </div>
   );
 }
