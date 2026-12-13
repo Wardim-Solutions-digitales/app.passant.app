@@ -7,14 +7,7 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
-### Changed
-
-- Dashboard colours: ink and signal yellow instead of blue. Yellow is kept for
-  the main button; charts use the ink on light backgrounds and yellow on dark
-  ones.
-- New logo, a tally mark, on the sign-in form, the dashboard and the favicon.
-
-## [0.1.0]
+## [0.1.0] - 2026-12-13
 
 First deployable version: one site, one owner account.
 
@@ -43,3 +36,6 @@ First deployable version: one site, one owner account.
   the owner out, and cannot be bypassed with parallel requests.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
+
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/releases/tag/v0.1.0
