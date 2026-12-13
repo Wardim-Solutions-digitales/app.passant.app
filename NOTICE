@@ -40,6 +40,7 @@ The dashboard bundles the Inter and Fraunces typefaces (through the
 @fontsource-variable packages), both distributed under the SIL Open Font
 License 1.1: https://openfontlicense.org
 
-The land mask of the sign-in globe (src/dashboard/land.ts) is derived from
-Natural Earth 1:110m land data, which is in the public domain:
+The land mask of the globe (src/dashboard/land.ts) and the country positions
+(src/dashboard/places.ts) are derived from Natural Earth 1:110m land and 1:50m
+countries data, which are in the public domain:
 https://www.naturalearthdata.com

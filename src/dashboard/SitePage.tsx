@@ -1,35 +1,79 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import type { Dimension, Period, Row, SiteInfo, Stats } from '../shared/types';
+import type { Dimension, Period, SiteInfo, Stats } from '../shared/types';
 import { api } from './api';
 import { Chart } from './Chart';
+import { Globe, type Mark } from './Globe';
 import { fmt, t } from './i18n';
 import { PageHead, Tiles, usePolled } from './parts';
+import { placeOf } from './places';
 
-/** The figures of one site. */
-export function SitePage({ site, period, onPeriod }: { site: SiteInfo; period: Period; onPeriod: (period: Period) => void }) {
-  const { data: shown, failed } = usePolled(`${site.id}/${period}`, () => api.stats(site.id, period));
+/** The sections of a site, in the order of the bar. The first is the home of the site. */
+export const TABS = ['overview', 'pages', 'sources', 'geo', 'tech', 'events', 'settings'] as const;
+export type Tab = (typeof TABS)[number];
+
+const hrefOf = (site: SiteInfo, tab: Tab) => (tab === 'overview' ? `#/site/${site.id}` : `#/site/${site.id}/${tab}`);
+
+/** One site: its sections, all drawn from a single answer so switching is instant. */
+export function SitePage(props: { site: SiteInfo; tab: Tab; period: Period; onPeriod: (period: Period) => void }) {
+  const { site, tab, period } = props;
+  const { data, stale, failed } = usePolled(`${site.id}/${period}`, () => api.stats(site.id, period));
 
   return (
     <>
-      <PageHead title={site.domain} live={shown ? shown.live : null} period={period} onPeriod={onPeriod} />
+      <PageHead title={site.domain} live={data ? data.live : null} period={period} onPeriod={props.onPeriod} />
+      <SiteTabs site={site} tab={tab} />
       {failed && <p role="alert" className="form-error">{t.error}</p>}
-      {!shown && !failed && <p className="center">{t.loading}</p>}
 
-      {shown && (
-        <main>
-          <Headline stats={shown} />
-          {shown.totals.sessions === 0 && <p className="notice">{t.installWaiting}</p>}
-          <Chart series={shown.series} hourly={shown.from === shown.to} />
-          <div className="cards">
-            {GROUPS.map((dims) => (
-              <Breakdown key={dims[0]} dims={dims} breakdowns={shown.breakdowns} />
-            ))}
-          </div>
-          <Install domain={site.domain} open={shown.totals.sessions === 0} />
+      {tab === 'settings' ? (
+        <main key={tab} className="panel"><Settings site={site} /></main>
+      ) : data ? (
+        // Keyed by section: a new section fades in, a refresh of the figures does not.
+        <main key={tab} className={stale ? 'panel stale' : 'panel'} aria-busy={stale}>
+          {tab === 'overview' && <OverviewTab site={site} stats={data} />}
+          {tab === 'pages' && <Detail stats={data} dims={['page', 'entry', 'exit']} />}
+          {tab === 'sources' && <Detail stats={data} dims={['referrer', 'utm_source', 'utm_medium', 'utm_campaign']} />}
+          {tab === 'geo' && <Geography stats={data} />}
+          {tab === 'tech' && (
+            <div className="trio">
+              {(['device', 'browser', 'os'] as const).map((dim) => (
+                <Detail key={dim} stats={data} dims={[dim]} narrow />
+              ))}
+            </div>
+          )}
+          {tab === 'events' && (
+            <>
+              <Detail stats={data} dims={['event']} />
+              <section className="card">
+                <h2>{t.eventsTitle}</h2>
+                <p className="muted">{t.eventsHint}</p>
+                <Snippet code={`passant('${t.eventsExample}')`} />
+              </section>
+            </>
+          )}
         </main>
+      ) : (
+        !failed && <p className="center">{t.loading}</p>
       )}
     </>
+  );
+}
+
+function SiteTabs({ site, tab }: { site: SiteInfo; tab: Tab }) {
+  const current = useRef<HTMLAnchorElement>(null);
+  // On a phone the bar scrolls sideways: keep the open section in view. The
+  // braces matter: recent browsers return a promise, which is no cleanup.
+  useEffect(() => {
+    current.current?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [tab]);
+  return (
+    <nav className="site-tabs" aria-label={t.sections}>
+      {TABS.map((name) => (
+        <a key={name} href={hrefOf(site, name)} ref={name === tab ? current : undefined} aria-current={name === tab ? 'page' : undefined}>
+          {t[`tab_${name}`]}
+        </a>
+      ))}
+    </nav>
   );
 }
 
@@ -64,6 +108,40 @@ function Headline({ stats }: { stats: Stats }) {
   );
 }
 
+// What the overview shows of each section, and where "See all" leads. Events
+// sit next to the pages: they are what the site is there for, not a detail.
+const SUMMARY: Array<[Dimension, Tab]> = [
+  ['page', 'pages'],
+  ['event', 'events'],
+  ['referrer', 'sources'],
+  ['country', 'geo'],
+  ['device', 'tech'],
+];
+const SUMMARY_ROWS = 5;
+
+function OverviewTab({ site, stats }: { site: SiteInfo; stats: Stats }) {
+  return (
+    <>
+      <Headline stats={stats} />
+      {stats.totals.sessions === 0 && (
+        <p className="notice">{t.installWaiting} <a href={hrefOf(site, 'settings')}>{t.seeScript}</a></p>
+      )}
+      <Chart series={stats.series} hourly={stats.from === stats.to} />
+      <div className="cards">
+        {SUMMARY.map(([dim, tab]) => (
+          <section key={dim} className="card">
+            <div className="card-head">
+              <h2>{t[dim]}</h2>
+              <a href={hrefOf(site, tab)}>{t.seeAll}<span aria-hidden="true"> →</span><span className="sr-only"> : {t[dim]}</span></a>
+            </div>
+            <Rows stats={stats} dim={dim} limit={SUMMARY_ROWS} />
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function rowLabel(dim: Dimension, val: string): string {
   if (dim === 'referrer' && val === '') return t.direct;
   if (dim === 'country') return fmt.country(val);
@@ -71,43 +149,76 @@ function rowLabel(dim: Dimension, val: string): string {
   return val;
 }
 
-// Related breakdowns share a card. Events sit next to the pages: they are what
-// the site is there for (a quote request, a call), not a detail at the bottom.
-const GROUPS: Dimension[][] = [
-  ['page', 'entry', 'exit'],
-  ['event'],
-  ['referrer', 'utm_source', 'utm_medium', 'utm_campaign'],
-  ['country'],
-  ['device', 'browser', 'os'],
-];
-
-function Breakdown({ dims, breakdowns }: { dims: Dimension[]; breakdowns: Record<Dimension, Row[]> }) {
-  // Tabs most sites never use (the UTM ones) stay hidden until they have data.
-  const tabs = dims.filter((d, index) => index === 0 || breakdowns[d].length > 0);
-  const [picked, setPicked] = useState(dims[0]!);
-  const dim = tabs.includes(picked) ? picked : tabs[0]!;
-  const rows = breakdowns[dim];
+/** The countries on a globe, in an ink card as on the sign-in page, next to their table. */
+function Geography({ stats }: { stats: Stats }) {
+  const rows = stats.breakdowns.country;
   const max = Math.max(1, ...rows.map((row) => row.visitors));
+  // Largest first, as the table: the globe faces the first country.
+  const marks = rows.flatMap((row): Mark[] => {
+    const place = placeOf(row.val);
+    return place ? [{ lat: place[0], lon: place[1], weight: row.visitors / max }] : [];
+  });
+  return (
+    <div className="geo">
+      <figure className="card night geo-globe">
+        <Globe marks={marks} />
+        <figcaption className="muted">{t.globeNote}</figcaption>
+      </figure>
+      <Detail stats={stats} dims={['country']} />
+    </div>
+  );
+}
+
+/** The whole list of one or several related tables, one shown at a time. */
+function Detail({ stats, dims, narrow }: { stats: Stats; dims: Dimension[]; narrow?: boolean }) {
+  // An event keeps its three figures everywhere: its count and its rate are the point.
+  // Tables most sites never use (the UTM ones) stay hidden until they have data.
+  const shown = dims.filter((d, index) => index === 0 || stats.breakdowns[d].length > 0);
+  const [picked, setPicked] = useState(dims[0]!);
+  const dim = shown.includes(picked) ? picked : shown[0]!;
   return (
     <section className="card">
-      {tabs.length === 1 ? (
+      {shown.length === 1 ? (
         <h2>{t[dim]}</h2>
       ) : (
         <div className="tabs" role="group">
-          {tabs.map((d) => (
+          {shown.map((d) => (
             <button key={d} type="button" aria-pressed={d === dim} onClick={() => setPicked(d)}>
               {t[d]}
             </button>
           ))}
         </div>
       )}
-      <table>
+      <Rows key={dim} stats={stats} dim={dim} full narrow={narrow} />
+    </section>
+  );
+}
+
+/** One table. In full, it adds the weight of each row in the period. */
+function Rows(props: { stats: Stats; dim: Dimension; limit?: number; full?: boolean; narrow?: boolean }) {
+  const { stats, dim, limit, full } = props;
+  const all = stats.breakdowns[dim];
+  const rows = limit ? all.slice(0, limit) : all;
+  const max = Math.max(1, ...rows.map((row) => row.visitors));
+  const isEvent = dim === 'event';
+  // Events are weighed as a conversion rate: times it happened, per visit.
+  const weight = (row: (typeof rows)[number]) =>
+    isEvent ? row.pageviews / stats.totals.sessions : row.visitors / stats.totals.visitors;
+  if (rows.length === 0) return <p className="muted empty">{isEvent ? t.noneYet : t.noData}</p>;
+  return (
+    <>
+      <table className={full ? `full${isEvent ? ' events' : props.narrow ? ' narrow' : ''}` : undefined}>
         <caption className="sr-only">{t[dim]}</caption>
         <thead>
           <tr>
             <th scope="col"><span className="sr-only">{t[dim]}</span></th>
             <th scope="col">{t.visitors}</th>
-            <th scope="col">{dim === 'event' ? t.count : t.pageviews}</th>
+            <th scope="col">{isEvent ? t.count : t.pageviews}</th>
+            {full && (
+              <th scope="col" className="weight">
+                <abbr title={isEvent ? t.conversionNote : t.shareNote}>{isEvent ? t.conversion : t.share}</abbr>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -119,36 +230,53 @@ function Breakdown({ dims, breakdowns }: { dims: Dimension[]; breakdowns: Record
               </th>
               <td>{fmt.int(row.visitors)}</td>
               <td>{fmt.int(row.pageviews)}</td>
+              {full && <td className="weight">{fmt.pct(weight(row))}</td>}
             </tr>
           ))}
         </tbody>
       </table>
-      {rows.length === 0 &&
-        (dim === 'event' ? (
-          <p className="muted empty">{t.eventsHint} <code>passant('{t.eventsExample}')</code></p>
-        ) : (
-          <p className="muted empty">{t.noData}</p>
-        ))}
-    </section>
+      {full && rows.length >= 100 && <p className="muted empty">{t.firstRows}</p>}
+    </>
   );
 }
 
-function Install({ domain, open }: { domain: string; open: boolean }) {
-  const snippet = `<script defer src="${location.origin}/p.js"></script>`;
+function Snippet({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <details className="card install" open={open}>
-      <summary>{t.installTitle}</summary>
-      <p>{t.installIntro} <strong>{domain}</strong> :</p>
-      <div className="snippet">
-        <code>{snippet}</code>
-        <button
-          type="button"
-          onClick={() => navigator.clipboard.writeText(snippet).then(() => setCopied(true))}
-        >
-          {copied ? t.copied : t.copy}
-        </button>
-      </div>
-    </details>
+    <div className="snippet">
+      <code>{code}</code>
+      <button type="button" onClick={() => navigator.clipboard.writeText(code).then(() => setCopied(true))}>
+        {copied ? t.copied : t.copy}
+      </button>
+    </div>
+  );
+}
+
+function Settings({ site }: { site: SiteInfo }) {
+  return (
+    <>
+      <section className="card">
+        <h2>{t.installTitle}</h2>
+        <p className="muted">{t.installIntro} <strong>{site.domain}</strong> :</p>
+        <Snippet code={`<script defer src="${location.origin}/p.js"></script>`} />
+      </section>
+      <section className="card">
+        <h2>{t.eventsTitle}</h2>
+        <p className="muted">{t.eventsHint}</p>
+        <Snippet code={`passant('${t.eventsExample}')`} />
+      </section>
+      <section className="card">
+        <h2>{t.ignoreTitle}</h2>
+        <p className="muted">{t.ignoreIntro}</p>
+        <Snippet code="localStorage.passant_ignore = 1" />
+      </section>
+      <section className="card">
+        <h2>{t.siteDetails}</h2>
+        <dl className="facts">
+          <div><dt>{t.domain}</dt><dd>{site.domain}</dd></div>
+          <div><dt>{t.timezone}</dt><dd>{site.timezone}</dd></div>
+        </dl>
+      </section>
+    </>
   );
 }

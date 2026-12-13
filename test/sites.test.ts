@@ -169,7 +169,7 @@ describe('overview of every site', () => {
 });
 
 describe('events of one site', () => {
-  it('totals every custom event, beyond the ten names listed', async () => {
+  it('totals every custom event and lists more than ten names', async () => {
     const site = await seedSite();
     for (let i = 0; i < 12; i++) {
       await hit(site, { ...A, at: `2026-03-10T10:${String(i).padStart(2, '0')}:00Z`, name: `goal${i}` });
@@ -178,7 +178,7 @@ describe('events of one site', () => {
 
     const row = await env.DB.prepare('SELECT id, domain, timezone, rolled_day FROM sites WHERE id = ?').bind(site.id).first();
     const result = await getStats(env.DB, row as never, 'today', at('2026-03-10T23:00:00Z'));
-    expect(result.breakdowns.event).toHaveLength(10);
+    expect(result.breakdowns.event).toHaveLength(12);
     expect(result.events).toBe(13);
   });
 });

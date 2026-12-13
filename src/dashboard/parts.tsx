@@ -7,10 +7,10 @@ const REFRESH_MS = 30_000;
 
 /**
  * Loads now, then every 30 seconds while the tab is visible. `key` names what
- * is being loaded: until an answer for that key arrives, `data` is null, so a
- * page never shows the figures of the previous period or site.
+ * is being loaded. When the key changes, the last answer stays in `data` with
+ * `stale` set, so the page dims its figures instead of emptying itself.
  */
-export function usePolled<T>(key: string, load: () => Promise<T>): { data: T | null; failed: boolean } {
+export function usePolled<T>(key: string, load: () => Promise<T>): { data: T | null; stale: boolean; failed: boolean } {
   const [answer, setAnswer] = useState<{ key: string; data: T } | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -33,7 +33,7 @@ export function usePolled<T>(key: string, load: () => Promise<T>): { data: T | n
     };
   }, [key]);
 
-  return { data: answer?.key === key ? answer.data : null, failed };
+  return { data: answer?.data ?? null, stale: answer !== null && answer.key !== key, failed };
 }
 
 /** Title of a page, who is there now, and the period the figures cover. */

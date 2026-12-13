@@ -4,9 +4,10 @@ import type { Me, Period } from '../shared/types';
 import { t } from './i18n';
 import { Logo } from './Logo';
 import { Overview } from './Overview';
-import { SitePage } from './SitePage';
+import { SitePage, TABS } from './SitePage';
+import { SiteSwitcher } from './SiteSwitcher';
 
-// The page shown lives in the address (#/sites, #/site/3), so the back button
+// The page shown lives in the address (#/sites, #/site/3/pages), so the back button
 // and a bookmark work, without the server knowing about pages.
 const onHashChange = (notify: () => void) => {
   window.addEventListener('hashchange', notify);
@@ -21,7 +22,9 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
   // Kept here so the period survives a move from one page to another.
   const [period, setPeriod] = useState<Period>('today');
 
-  const wanted = Number(/^#\/site\/(\d+)$/.exec(hash)?.[1]);
+  const [, wantedId, wantedTab] = /^#\/site\/(\d+)(?:\/(\w+))?$/.exec(hash) ?? [];
+  const wanted = Number(wantedId);
+  const tab = TABS.find((name) => name === wantedTab) ?? TABS[0];
   // With a single site and no page asked for, its figures are the home page.
   const site = me.sites.find((s) => s.id === wanted) ?? (hash === '' && me.sites.length === 1 ? me.sites[0] : undefined);
 
@@ -30,19 +33,17 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
       <header className="appbar night">
         <div className="appbar-inner">
           <a className="wordmark" href={ALL}><Logo size={24} /> Passant</a>
-          <select
-            className="switcher"
-            aria-label={t.site}
-            value={site ? pathOf(site.id) : ALL}
-            onChange={(e) => {
-              window.location.hash = e.target.value;
+          {/* Read as a path: every site, then the one being read. */}
+          <a className="crumb" href={ALL} aria-current={site ? undefined : 'page'}>{t.allSites}</a>
+          <span className="crumb-sep" aria-hidden="true">/</span>
+          <SiteSwitcher
+            sites={me.sites}
+            current={site}
+            onPick={(picked) => {
+              // Changing site keeps the section being read.
+              window.location.hash = !picked ? ALL : tab === TABS[0] ? pathOf(picked.id) : `${pathOf(picked.id)}/${tab}`;
             }}
-          >
-            <option value={ALL}>{t.allSites}</option>
-            {me.sites.map((s) => (
-              <option key={s.id} value={pathOf(s.id)}>{s.domain}</option>
-            ))}
-          </select>
+          />
           <div className="account">
             <span className="muted">{me.user?.email}</span>
             <button type="button" className="quiet" onClick={props.onSignOut}>{t.signOut}</button>
@@ -52,7 +53,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
 
       <div className="page">
         {site ? (
-          <SitePage key={site.id} site={site} period={period} onPeriod={setPeriod} />
+          <SitePage key={site.id} site={site} tab={tab} period={period} onPeriod={setPeriod} />
         ) : (
           <Overview
             period={period}

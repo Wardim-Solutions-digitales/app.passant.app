@@ -6,13 +6,27 @@ const TURN_MS = 80_000;
 const TILT = 0.38;
 const PULSE_MS = 2600;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+const SWAY = 0.6;
+const SWAY_MS = 24_000;
+const RADIANS = Math.PI / 180;
+
+/** A place to light up: where it is, and how much it weighs against the largest (0 to 1). */
+export interface Mark {
+  lat: number;
+  lon: number;
+  weight: number;
+}
 
 /**
- * Decorative: the Earth drawn in dots, turning slowly, where a few places light
- * up the way visits are counted without knowing who they are. No real data.
+ * The Earth drawn in dots. Without marks it is decorative: it turns slowly and
+ * a few places light up at random, no real data. With marks it faces the first
+ * one, sways around it so the others stay in view, and lights those places up;
+ * the same figures are in a table next to it.
  */
-export function Globe() {
+export function Globe({ marks }: { marks?: Mark[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // The marks come anew with every refresh of the figures: only restart for new values.
+  const signature = marks?.map((mark) => `${mark.lat},${mark.lon},${mark.weight}`).join(' ');
 
   useEffect(() => {
     const canvas = ref.current;
@@ -30,6 +44,12 @@ export function Globe() {
       points.push([Math.cos(i * GOLDEN_ANGLE) * radius, y, Math.sin(i * GOLDEN_ANGLE) * radius]);
     }
     const pulses = Array.from({ length: 7 }, (_, k) => ({ at: 0, cycle: -1, start: (k * PULSE_MS) / 7 }));
+    const places = (marks ?? []).map((mark) => {
+      const lat = mark.lat * RADIANS;
+      const lon = mark.lon * RADIANS;
+      return { at: [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)] as const, weight: mark.weight };
+    });
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const cosTilt = Math.cos(TILT);
     const sinTilt = Math.sin(TILT);
 
@@ -42,7 +62,11 @@ export function Globe() {
 
       const centre = size / 2;
       const r = size * 0.45;
-      const spin = (now / TURN_MS) * Math.PI * 2;
+      // A full turn when decorative; with marks, a sway around the first of them.
+      const spin = marks
+        ? -(marks[0]?.lon ?? 0) * RADIANS + (still ? 0 : Math.sin((now / SWAY_MS) * Math.PI * 2) * SWAY)
+        : (now / TURN_MS) * Math.PI * 2;
+      const dim = marks ? 0.5 : 1;
       const cosSpin = Math.cos(spin);
       const sinSpin = Math.sin(spin);
       // Turn around the vertical axis, then lean the axis towards the viewer.
@@ -64,13 +88,29 @@ export function Globe() {
       for (const point of points) {
         const [px, py, depth] = project(point);
         if (depth <= 0) continue;
-        ctx.fillStyle = `rgba(255, 214, 10, ${0.3 + depth * 0.7})`;
+        ctx.fillStyle = `rgba(255, 214, 10, ${(0.3 + depth * 0.7) * dim})`;
         ctx.beginPath();
         ctx.arc(px, py, 0.9 + depth * 0.8, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      for (const pulse of pulses) {
+      places.forEach((place, index) => {
+        const [px, py, depth] = project(place.at);
+        if (depth <= 0.05) return;
+        const size = 3 + Math.sqrt(place.weight) * 5;
+        const life = still ? 0.5 : ((now + index * 400) % PULSE_MS) / PULSE_MS;
+        ctx.strokeStyle = `rgba(255, 236, 140, ${(1 - life) * depth * 0.8})`;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.arc(px, py, size + life * (8 + size), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255, 236, 140, ${0.35 + depth * 0.65})`;
+        ctx.beginPath();
+        ctx.arc(px, py, size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      for (const pulse of marks ? [] : pulses) {
         const age = now - pulse.start;
         if (age < 0) continue;
         const cycle = Math.floor(age / PULSE_MS);
@@ -94,18 +134,18 @@ export function Globe() {
     };
 
     // Without motion: one frame, redrawn when the size changes.
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const still = () => draw(PULSE_MS / 2);
-      still();
-      window.addEventListener('resize', still);
-      return () => window.removeEventListener('resize', still);
+    if (still) {
+      const frame = () => draw(PULSE_MS / 2);
+      frame();
+      window.addEventListener('resize', frame);
+      return () => window.removeEventListener('resize', frame);
     }
     let frame = requestAnimationFrame(function loop(now) {
       draw(now);
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [signature]);
 
   return <canvas ref={ref} className="globe" aria-hidden="true" />;
 }

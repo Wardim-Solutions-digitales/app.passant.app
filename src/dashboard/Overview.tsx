@@ -8,7 +8,7 @@ import { Field, PageHead, Tiles, TimezoneSelect, localTimezone, usePolled } from
 /** Every site of the account on one page: the totals, then a card per site. */
 export function Overview(props: { period: Period; onPeriod: (period: Period) => void; onAdded: (site: SiteInfo) => void }) {
   const { period } = props;
-  const { data, failed } = usePolled(period, () => api.overview(period));
+  const { data, stale, failed } = usePolled(period, () => api.overview(period));
   const sites = data?.sites ?? [];
   const sum = (key: 'live' | 'visitors' | 'sessions' | 'pageviews' | 'events') => sites.reduce((total, s) => total + s[key], 0);
 
@@ -19,7 +19,7 @@ export function Overview(props: { period: Period; onPeriod: (period: Period) => 
       {!data && !failed && <p className="center">{t.loading}</p>}
 
       {data && (
-        <main>
+        <main className={stale ? 'stale' : undefined} aria-busy={stale}>
           <Tiles
             tiles={[
               { label: t.visitors, value: fmt.int(sum('visitors')), note: period === 'today' ? undefined : t.visitorsNote },

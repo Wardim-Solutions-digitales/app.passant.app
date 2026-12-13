@@ -67,7 +67,9 @@ function rows(dim: Dim): string {
           SELECT ${COLUMNS} FROM (${fromSessions(dim, 'AND day > ?4')})`;
 }
 
-const TOP = 10;
+// shortcut: the first 100 values of each table, read in one request so the
+// tabs of a site switch without waiting; page the lists if a site needs more.
+const TOP = 100;
 
 export function resolvePeriod(period: Period, timezone: string, now: number): { from: string; to: string } {
   const to = localParts(timezone, now).day;

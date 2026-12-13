@@ -95,7 +95,25 @@ button.quiet:hover { color: var(--text); }
 .appbar-inner, .page { max-width: 74rem; margin: 0 auto; padding-inline: clamp(1rem, 3vw, 1.5rem); }
 .appbar-inner { display: flex; align-items: center; gap: 1rem; min-height: 3.5rem; }
 a.wordmark { text-decoration: none; }
-.switcher { flex: 0 1 auto; min-width: 0; max-width: 16rem; margin-right: auto; padding: 0.35rem 0.7rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 0.9rem; text-overflow: ellipsis; }
+.crumb { flex: none; padding: 0.3rem 0.1rem; color: var(--muted); font-size: 0.9rem; text-decoration: none; }
+.crumb:hover, .crumb[aria-current] { color: var(--text); }
+.crumb-sep { color: var(--line); margin-inline: -0.4rem; }
+/* Site switcher: a field to type in, then the sites; made for a long list. */
+.switch { position: relative; flex: 0 1 auto; min-width: 0; margin-right: auto; }
+.switcher { display: flex; align-items: center; gap: 0.6rem; max-width: 100%; padding: 0.35rem 0.5rem 0.35rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 0.9rem; }
+.switcher:hover, .switcher[aria-expanded='true'] { border-color: var(--muted); }
+.switcher-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.switcher kbd { flex: none; padding: 0.05rem 0.4rem; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font: inherit; font-size: 0.75rem; }
+.switch-panel { position: absolute; z-index: 10; top: calc(100% + 0.4rem); left: 0; width: min(22rem, calc(100vw - 2rem)); padding: 0.5rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); animation: panel-in 0.14s ease-out both; }
+.switch-panel input { width: 100%; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--page); }
+.switch-panel ul { max-height: min(55vh, 21rem); margin: 0.4rem 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.switch-panel li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.45rem 0.7rem; border-radius: 8px; cursor: pointer; }
+.switch-panel li[aria-selected='true'] { background: var(--line); }
+.switch-panel li.all { margin-bottom: 0.25rem; color: var(--muted); }
+.switch-panel li.all[aria-selected='true'] { color: var(--text); }
+.switch-panel .here { color: var(--strike); }
+.switch-panel p { padding: 0.6rem 0.7rem 0.3rem; }
+@media (prefers-reduced-motion: reduce) { .switch-panel { animation: none; } }
 .account { display: flex; align-items: center; gap: 0.25rem; min-width: 0; font-size: 0.9rem; }
 .account button { flex: none; white-space: nowrap; }
 .account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -103,6 +121,9 @@ a.wordmark { text-decoration: none; }
 @media (max-width: 34rem) {
   .account span { display: none; }
   .appbar .wordmark { gap: 0; font-size: 0; }
+  .crumb, .crumb-sep, .switcher kbd { display: none; }
+  .switch { position: static; }
+  .switch-panel { top: 3.75rem; left: 1rem; right: 1rem; width: auto; }
 }
 .page { padding-block: 1.75rem 3rem; }
 main { display: grid; gap: 1rem; }
@@ -116,6 +137,37 @@ main { display: grid; gap: 1rem; }
 .segmented button:hover { color: var(--text); }
 .segmented button[aria-pressed='true'] { background: var(--text); color: var(--surface); font-weight: 600; }
 .notice { padding: 0.75rem 1rem; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }
+
+/* Sections of a site: a bar that stays in reach, and scrolls sideways on a phone. */
+.site-tabs { position: sticky; top: 0; z-index: 2; display: flex; gap: 0.25rem; margin: 0 calc(-1 * clamp(1rem, 3vw, 1.5rem)) 1.25rem; padding: 0 clamp(1rem, 3vw, 1.5rem); overflow-x: auto; scrollbar-width: none; background: var(--page); border-bottom: 1px solid var(--line); }
+.site-tabs::-webkit-scrollbar { display: none; }
+.site-tabs a { flex: none; padding: 0.7rem 0.75rem 0.6rem; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--muted); text-decoration: none; white-space: nowrap; transition: color 0.15s, border-color 0.15s; }
+.site-tabs a:hover { color: var(--text); border-bottom-color: var(--line); }
+.site-tabs a[aria-current] { color: var(--text); font-weight: 650; border-bottom-color: var(--strike); }
+.site-tabs a:focus-visible { outline-offset: -2px; }
+/* A section comes in softly; figures being refreshed for another period dim. */
+.panel { animation: panel-in 0.22s ease-out both; transition: opacity 0.2s; }
+.stale { opacity: 0.55; }
+@keyframes panel-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .panel { animation: none; transition: none; }
+  .site-tabs a { transition: none; }
+}
+/* Geography: the globe in an ink card, the countries beside it. */
+.geo { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 1rem; align-items: start; }
+@media (max-width: 52rem) { .geo { grid-template-columns: minmax(0, 1fr); } }
+.geo-globe { margin: 0; display: grid; justify-items: center; gap: 0.5rem; border-color: var(--line); }
+.geo-globe .globe { width: min(100%, 24rem, 55vh); }
+.geo-globe figcaption { font-size: 0.85rem; text-align: center; }
+.trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; align-items: start; }
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.card-head a { flex: none; color: var(--muted); font-size: 0.85rem; text-decoration: none; }
+.card-head a:hover { color: var(--text); text-decoration: underline; }
+.card > p.muted { margin: 0.35rem 0 0.6rem; }
+.facts { display: grid; gap: 0.5rem; margin: 0.6rem 0 0; }
+.facts div { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; justify-content: space-between; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; font-weight: 550; overflow-wrap: anywhere; }
 
 .tiles { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
 @media (max-width: 40rem) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -182,18 +234,27 @@ main { display: grid; gap: 1rem; }
 .tabs button[aria-pressed='true'] { color: var(--text); font-weight: 650; border-bottom-color: var(--strike); }
 .card h2 { padding-bottom: calc(0.2rem + 2px); }
 table { width: 100%; margin-top: 0.4rem; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
-thead th { color: var(--muted); font-weight: 400; font-size: 0.8rem; text-align: right; width: 4.5rem; padding-bottom: 0.25rem; }
+thead th { color: var(--muted); font-weight: 400; font-size: 0.8rem; text-align: right; width: 5rem; padding: 0 0 0.25rem 0.5rem; white-space: nowrap; }
 thead th:first-child { width: auto; }
 tbody th { position: relative; text-align: left; font-weight: 400; padding: 0.3rem 0.5rem; }
 tbody td { text-align: right; padding: 0.3rem 0 0.3rem 0.5rem; }
 tbody tr + tr > * { border-top: 2px solid var(--surface); }
-.share { position: absolute; inset: 1px auto 1px 0; background: var(--series-soft); border-radius: 4px; }
+.share { position: absolute; inset: 1px auto 1px 0; background: var(--series-soft); border-radius: 4px; transition: width 0.3s ease-out; }
+@media (prefers-reduced-motion: reduce) { .share { transition: none; } }
+thead abbr { text-decoration: none; cursor: help; }
+table.full thead th.weight { width: 6rem; }
+table.full tbody td.weight { color: var(--muted); }
+table.full tbody tr:hover > * { background: var(--series-soft); }
+/* Three tables side by side, or a phone: the visitors and their weight are enough. */
+table.narrow :is(th, td):nth-child(3) { display: none; }
+@media (max-width: 40rem) {
+  table.full:not(.events) :is(th, td):nth-child(3) { display: none; }
+  table.full thead th { width: 4.2rem; }
+  table.full thead th.weight { width: 5.2rem; }
+}
 .name { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty { padding: 0.5rem 0; }
-.empty code { display: block; width: fit-content; margin-top: 0.5rem; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--text); font-size: 0.85rem; }
 
-.install summary { cursor: pointer; font-weight: 650; }
-.install p { margin: 0.75rem 0 0.5rem; }
 .snippet { display: flex; gap: 0.5rem; align-items: center; }
 .snippet code { flex: 1; overflow-x: auto; white-space: nowrap; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--page); font-size: 0.85rem; }
 

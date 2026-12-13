@@ -15,6 +15,18 @@ files in `migrations/` and are applied by `npm run deploy`.
   events, who is there now), served by `GET /api/overview`.
 - The events of a site are totalled (`events` in the statistics) and shown in
   a headline tile with the most frequent names.
+- A site has seven sections, each with its own address: overview, pages,
+  sources, geography, tech, events and settings. The lists go up to 100 values
+  instead of ten, with the share of visitors of each row; events show a
+  conversion rate (times it happened, per visit). The settings hold the script,
+  the event line and how to leave your own visits out.
+- Changing the period dims the figures until the new ones arrive instead of
+  emptying the page.
+- Geography shows the countries on a globe that faces the first of them, next
+  to their table. Country positions come from Natural Earth (public domain).
+- The product bar reads as a path, "All sites / the site", and its site
+  switcher is a search field with keyboard navigation (Ctrl or ⌘ K), made for
+  accounts with dozens of sites.
 
 ### Changed
 
@@ -22,8 +34,8 @@ files in `migrations/` and are applied by `npm run deploy`.
   and average visit sit on a line under them.
 - Dashboard restyled after the public site: Inter and Fraunces typefaces, an
   ink product bar holding the account, pill buttons and period selector.
-- Breakdowns grouped into five tabbed cards instead of twelve. Events sit next
-  to the pages and stay visible when empty, with the line to paste.
+- The overview of a site shows five summary cards instead of twelve tables,
+  each leading to its section. Events sit next to the pages.
 - Sign-in and setup pages in two panes: the form, and an ink pane with a
   turning globe of dots drawn from Natural Earth land data (public domain).
 
