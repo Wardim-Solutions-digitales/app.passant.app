@@ -13,6 +13,8 @@ files in `migrations/` and are applied by `npm run deploy`.
   ink product bar holding the account, pill buttons and period selector.
 - Breakdowns grouped into five tabbed cards instead of twelve. Events sit next
   to the pages and stay visible when empty, with the line to paste.
+- Sign-in and setup pages in two panes: the form, and an ink pane with a
+  turning globe of dots drawn from Natural Earth land data (public domain).
 
 ## [0.1.0] - 2026-12-13
 

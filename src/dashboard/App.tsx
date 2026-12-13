@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import type { Me } from '../shared/types';
 import { ApiError, api } from './api';
 import { Dashboard } from './Dashboard';
+import { Globe } from './Globe';
 import { t } from './i18n';
 import { Logo } from './Logo';
 
@@ -23,6 +24,8 @@ export function App() {
   if (!me.user) return <Login onDone={refresh} />;
   return <Dashboard me={me} onSignOut={() => api.logout().then(refresh)} />;
 }
+
+const SOURCE = 'https://github.com/Wardim-Solutions-digitales/app.passant.app';
 
 /** Shared shell for the two forms: runs the action, shows its error. */
 function AuthForm(props: {
@@ -49,16 +52,33 @@ function AuthForm(props: {
   };
 
   return (
-    <main className="auth">
-      <p className="wordmark"><Logo size={28} /> Passant</p>
-      <form onSubmit={onSubmit} className="card">
-        <h1>{props.title}</h1>
-        {props.intro && <p className="muted">{props.intro}</p>}
-        {props.children}
-        <p role="alert" className="form-error">{error}</p>
-        <button type="submit" className="primary" disabled={busy}>{props.submit}</button>
-      </form>
-    </main>
+    <div className="auth">
+      <main className="auth-main">
+        <p className="wordmark"><Logo size={28} /> Passant</p>
+        <form onSubmit={onSubmit}>
+          <h1>{props.title}</h1>
+          {props.intro && <p className="muted">{props.intro}</p>}
+          {props.children}
+          <p role="alert" className="form-error">{error}</p>
+          <button type="submit" className="primary" disabled={busy}>{props.submit}</button>
+        </form>
+        <p className="auth-foot muted">
+          {t.openSource} · <a href={SOURCE}>{t.sourceCode}</a>
+        </p>
+      </main>
+      {/* What the product is, for whoever lands here from a shared link. */}
+      <aside className="auth-side night">
+        <Globe />
+        <div>
+          <p className="auth-claim">{t.claim}</p>
+          <ul className="auth-facts">
+            {t.facts.map((fact) => (
+              <li key={fact}>{fact}</li>
+            ))}
+          </ul>
+        </div>
+      </aside>
+    </div>
   );
 }
 
@@ -78,6 +98,7 @@ function Login({ onDone }: { onDone: () => void }) {
   return (
     <AuthForm
       title={t.signIn}
+      intro={t.signInIntro}
       submit={t.signIn}
       action={() => api.login(email, password)}
       message={(e) => (e.status === 429 ? t.tooManyAttempts : t.invalidLogin)}

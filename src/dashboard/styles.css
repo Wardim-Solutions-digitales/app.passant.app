@@ -50,6 +50,7 @@ body { margin: 0; background: var(--page); color: var(--text); -webkit-font-smoo
 h1, h2 { margin: 0; font-size: 1.15rem; font-weight: 650; }
 h2 { font-size: 1rem; }
 p { margin: 0; }
+a { color: inherit; text-underline-offset: 0.2em; }
 .muted { color: var(--muted); font-weight: 400; }
 .center { padding: 4rem 1rem; text-align: center; color: var(--muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -67,9 +68,22 @@ button.quiet:hover { color: var(--text); }
 
 /* Sign-in and setup */
 .wordmark { display: inline-flex; align-items: center; gap: 0.55rem; font-weight: 700; font-size: 1.3rem; line-height: 1; letter-spacing: -0.035em; }
-.auth { min-height: 100vh; display: grid; align-content: center; justify-items: center; gap: 1.5rem; padding: 1rem; }
-.auth form { width: min(100%, 24rem); display: grid; gap: 0.9rem; padding: 1.75rem; border-radius: 18px; box-shadow: 0 1px 2px #1b1a170a, 0 12px 40px #1b1a1714; }
-.auth h1 { font: 500 1.75rem/1.1 var(--display); letter-spacing: -0.02em; }
+/* Two panes on a wide screen: the form, and an ink pane saying what this is. */
+.auth { min-height: 100vh; display: grid; }
+.auth-main { display: grid; grid-template-rows: auto 1fr auto; gap: 2rem; padding: clamp(1.25rem, 4vw, 2.5rem); }
+.auth form { place-self: center; width: min(100%, 23rem); display: grid; gap: 0.9rem; }
+.auth h1 { font: 500 2.1rem/1.1 var(--display); letter-spacing: -0.02em; }
+.auth form .primary { margin-top: 0.4rem; }
+.auth-foot { justify-self: center; font-size: 0.85rem; }
+.auth-side { display: none; }
+@media (min-width: 60rem) {
+  .auth { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+  .auth-side { position: sticky; top: 0; height: 100vh; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 1.5rem; padding: clamp(2rem, 4vw, 3.5rem); overflow: hidden; }
+}
+.globe { place-self: center; width: min(100%, 34rem, 62vh); aspect-ratio: 1; }
+.auth-claim { max-width: 26rem; font: 500 clamp(1.75rem, 2.8vw, 2.6rem)/1.08 var(--display); letter-spacing: -0.02em; text-wrap: balance; }
+.auth-facts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; margin: 1.25rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 0.95rem; }
+.auth-facts li::before { content: ''; display: inline-block; width: 0.45rem; height: 0.45rem; margin-right: 0.5rem; border-radius: 50%; background: var(--action); vertical-align: 0.1em; }
 .field { display: grid; gap: 0.25rem; font-weight: 550; }
 .field input, .field select { width: 100%; padding: 0.55rem 0.65rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-weight: 400; }
 .field small { font-weight: 400; }

@@ -33,3 +33,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+The dashboard bundles the Inter and Fraunces typefaces (through the
+@fontsource-variable packages), both distributed under the SIL Open Font
+License 1.1: https://openfontlicense.org
+
+The land mask of the sign-in globe (src/dashboard/land.ts) is derived from
+Natural Earth 1:110m land data, which is in the public domain:
+https://www.naturalearthdata.com
