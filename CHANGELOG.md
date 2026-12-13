@@ -7,6 +7,11 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+Filters, viewers invited by link, longer periods and a new top bar.
+Database change: `npm run deploy` applies migration `0002_access.sql`.
+
 ### Added
 
 - Three more periods: last month, 90 days and 12 months, the last one drawn
@@ -125,7 +130,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/releases/tag/v0.1.0
