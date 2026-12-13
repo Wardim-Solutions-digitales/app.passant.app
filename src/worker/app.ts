@@ -4,9 +4,10 @@ import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
 
 import { type Me, PERIODS, type Period, type SiteInfo } from '../shared/types';
-import { type AppEnv, currentUser, login, setup, signOut } from './auth';
-import { collect } from './ingest';
-import { type SiteRow, getStats } from './stats';
+import { type AppEnv, DOMAIN, currentUser, login, setup, signOut, text } from './auth';
+import { collect, normalizeDomain } from './ingest';
+import { type SiteRow, getOverview, getStats } from './stats';
+import { isTimezone } from './time';
 
 export const app = new Hono<AppEnv>();
 
@@ -51,6 +52,47 @@ app.post('/api/login', login);
 app.post('/api/logout', async (c) => {
   await signOut(c);
   return c.json({ ok: true });
+});
+
+/** Follow one more site. Only an owner can, and only in their own organisation. */
+app.post('/api/sites', async (c) => {
+  const user = await currentUser(c);
+  if (!user) return c.json({ error: 'unauthorized' }, 401);
+
+  const body = (await c.req.json().catch(() => ({}))) as { domain?: unknown; timezone?: unknown };
+  // People paste full addresses; keep only the host.
+  const domain = normalizeDomain(text(body.domain).replace(/^https?:\/\//i, '').replace(/[/?#].*$/, ''));
+  const timezone = text(body.timezone);
+  if (!DOMAIN.test(domain)) return c.json({ error: 'domain' }, 400);
+  if (!isTimezone(timezone)) return c.json({ error: 'timezone' }, 400);
+
+  const org = await c.env.DB.prepare("SELECT org_id FROM memberships WHERE user_id = ? AND role = 'owner' ORDER BY org_id LIMIT 1")
+    .bind(user.id)
+    .first<number>('org_id');
+  if (!org) return c.json({ error: 'forbidden' }, 403);
+
+  try {
+    const site = await c.env.DB.prepare(
+      'INSERT INTO sites (org_id, domain, timezone, created_at) VALUES (?, ?, ?, ?) RETURNING id, domain, timezone',
+    )
+      .bind(org, domain, timezone, Math.floor(Date.now() / 1000))
+      .first<SiteInfo>();
+    return c.json({ site });
+  } catch (error) {
+    // A domain belongs to one site on the whole instance.
+    if (/constraint/i.test(String(error))) return c.json({ error: 'domain_taken' }, 409);
+    throw error;
+  }
+});
+
+app.get('/api/overview', async (c) => {
+  const user = await currentUser(c);
+  if (!user) return c.json({ error: 'unauthorized' }, 401);
+
+  const period = c.req.query('period') as Period;
+  if (!PERIODS.includes(period)) return c.json({ error: 'period' }, 400);
+
+  return c.json(await getOverview(c.env.DB, user.id, period, Math.floor(Date.now() / 1000)));
 });
 
 app.get('/api/sites/:id/stats', async (c) => {

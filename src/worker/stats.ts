@@ -7,7 +7,7 @@
  * therefore the same before and after its day is folded.
  */
 
-import { DIMENSIONS, type Dimension, type Metrics, type Period, type Row, type Stats } from '../shared/types';
+import { DIMENSIONS, type Dimension, type Metrics, type Overview, type Period, type Row, type Stats } from '../shared/types';
 import { SESSION_GAP } from './ingest';
 import { localParts, shiftDay } from './time';
 
@@ -74,13 +74,21 @@ export function resolvePeriod(period: Period, timezone: string, now: number): { 
   return { from: shiftDay(to, period === 'today' ? 0 : period === '7d' ? -6 : -29), to };
 }
 
+/** The points of a chart: the 24 hours of a single day, else each day. */
+const ticksOf = (period: Period, from: string) =>
+  period === 'today'
+    ? Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'))
+    : Array.from({ length: period === '7d' ? 7 : 30 }, (_, i) => shiftDay(from, i));
+
+const EVENTS = `SELECT COALESCE(SUM(pageviews), 0) AS events FROM (${rows('event')})`;
+
 export async function getStats(db: D1Database, site: SiteRow, period: Period, now: number): Promise<Stats> {
   const { from, to } = resolvePeriod(period, site.timezone, now);
   const hourly = from === to;
   const range = [site.id, from, to, site.rolled_day];
 
   // One batch, one round trip to D1.
-  const [totals, series, live, ...breakdowns] = await db.batch<Record<string, unknown>>([
+  const [totals, series, live, events, ...breakdowns] = await db.batch<Record<string, unknown>>([
     db.prepare(`SELECT ${SUMS} FROM (${rows('total')})`).bind(...range),
     db
       .prepare(
@@ -91,6 +99,7 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
     db
       .prepare('SELECT COUNT(DISTINCT visitor) AS live FROM sessions WHERE site_id = ?1 AND day IN (?2, ?3) AND last_ts >= ?4')
       .bind(site.id, to, shiftDay(to, -1), now - 300),
+    db.prepare(EVENTS).bind(...range),
     ...DIMENSIONS.map((dim) =>
       db
         .prepare(`SELECT val, ${SUMS} FROM (${rows(dim)}) GROUP BY val ORDER BY visitors DESC, pageviews DESC, val LIMIT ${TOP}`)
@@ -99,9 +108,7 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
   ]);
 
   const points = new Map((series!.results as Array<{ t: string; visitors: number; pageviews: number }>).map((p) => [p.t, p]));
-  const ticks = hourly
-    ? Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'))
-    : Array.from({ length: period === '7d' ? 7 : 30 }, (_, i) => shiftDay(from, i));
+  const ticks = ticksOf(period, from);
 
   return {
     site: { id: site.id, domain: site.domain, timezone: site.timezone },
@@ -110,8 +117,66 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
     to,
     live: (live!.results[0]?.live as number | undefined) ?? 0,
     totals: totals!.results[0] as unknown as Metrics,
+    events: (events!.results[0]?.events as number | undefined) ?? 0,
     series: ticks.map((t) => ({ t, visitors: points.get(t)?.visitors ?? 0, pageviews: points.get(t)?.pageviews ?? 0 })),
     breakdowns: Object.fromEntries(DIMENSIONS.map((dim, i) => [dim, breakdowns[i]!.results as unknown as Row[]])) as Stats['breakdowns'],
+  };
+}
+
+/**
+ * Everything about one site in a single statement, one row per piece: its
+ * days (`total`), its hours when the period is one day, its events and who is
+ * there now. ?1 site, ?2..?3 days, ?4 rolled_day, ?5 the day before, ?6 five
+ * minutes ago.
+ */
+const summary = (hourly: boolean) => `
+  SELECT 'total' AS k, day AS t, SUM(visitors) AS visitors, SUM(sessions) AS sessions, SUM(pageviews) AS pageviews
+    FROM (${rows('total')}) GROUP BY day
+  ${hourly ? `UNION ALL SELECT 'hour', val, SUM(visitors), 0, 0 FROM (${rows('hour')}) GROUP BY val` : ''}
+  UNION ALL SELECT 'event', '', 0, 0, events FROM (${EVENTS})
+  UNION ALL SELECT 'live', '', COUNT(DISTINCT visitor), 0, 0 FROM sessions
+    WHERE site_id = ?1 AND day IN (?3, ?5) AND last_ts >= ?6`;
+
+/** The headline figures of every site the user can see, in name order. */
+export async function getOverview(db: D1Database, userId: number, period: Period, now: number): Promise<Overview> {
+  const { results: sites } = await db
+    .prepare(
+      `SELECT s.id, s.domain, s.timezone, s.rolled_day FROM sites s
+       JOIN memberships m ON m.org_id = s.org_id
+       WHERE m.user_id = ? ORDER BY s.domain`,
+    )
+    .bind(userId)
+    .all<SiteRow>();
+  if (sites.length === 0) return { period, sites: [] };
+
+  const hourly = period === 'today';
+  const ranges = sites.map((site) => resolvePeriod(period, site.timezone, now));
+  // shortcut: one statement per site, and the Workers free plan allows 50 D1
+  // queries per invocation; page this list before an account follows more
+  // than about 45 sites.
+  const pieces = await db.batch<{ k: string; t: string; visitors: number; sessions: number; pageviews: number }>(
+    sites.map((site, i) =>
+      db.prepare(summary(hourly)).bind(site.id, ranges[i]!.from, ranges[i]!.to, site.rolled_day, shiftDay(ranges[i]!.to, -1), now - 300),
+    ),
+  );
+
+  return {
+    period,
+    sites: sites.map((site, i) => {
+      const rowsOf = (k: string) => pieces[i]!.results.filter((row) => row.k === k);
+      const days = rowsOf('total');
+      const points = new Map((hourly ? rowsOf('hour') : days).map((row) => [row.t, row.visitors]));
+      const sum = (key: 'visitors' | 'sessions' | 'pageviews') => days.reduce((total, row) => total + row[key], 0);
+      return {
+        site: { id: site.id, domain: site.domain, timezone: site.timezone },
+        live: rowsOf('live')[0]?.visitors ?? 0,
+        visitors: sum('visitors'),
+        sessions: sum('sessions'),
+        pageviews: sum('pageviews'),
+        events: rowsOf('event')[0]?.pageviews ?? 0,
+        series: ticksOf(period, ranges[i]!.from).map((t) => points.get(t) ?? 0),
+      };
+    }),
   };
 }
 

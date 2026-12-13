@@ -106,9 +106,9 @@ export async function currentUser(c: AppContext): Promise<User | null> {
 // ── First-run setup ─────────────────────────────────────────────────────────
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const DOMAIN = /^(localhost|[a-z0-9-]+(\.[a-z0-9-]+)+)$/;
+export const DOMAIN = /^(localhost|[a-z0-9-]+(\.[a-z0-9-]+)+)$/;
 
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+export const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 /** Create the owner, their organisation and the first site. Works only once. */
 export async function setup(c: AppContext): Promise<Response> {

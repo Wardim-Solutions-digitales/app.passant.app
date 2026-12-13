@@ -13,11 +13,14 @@ export interface Me {
   sites: SiteInfo[];
 }
 
-export interface SetupInput {
-  email: string;
-  password: string;
+export interface SiteInput {
   domain: string;
   timezone: string;
+}
+
+export interface SetupInput extends SiteInput {
+  email: string;
+  password: string;
 }
 
 export const PERIODS = ['today', '7d', '30d'] as const;
@@ -63,8 +66,27 @@ export interface Stats {
   /** Visitors with an event in the last five minutes. */
   live: number;
   totals: Metrics;
+  /** Custom events of every name, counted once each time they are sent. */
+  events: number;
   /** One point per hour (`t` = "00".."23") for a single day, else one per day. */
   series: Array<{ t: string; visitors: number; pageviews: number }>;
   /** Top ten values per dimension. For `event`, pageviews is the event count. */
   breakdowns: Record<Dimension, Row[]>;
+}
+
+/** One site on the page that shows them all. */
+export interface SiteSummary {
+  site: SiteInfo;
+  live: number;
+  visitors: number;
+  sessions: number;
+  pageviews: number;
+  events: number;
+  /** Visitors per hour for a single day, else per day; in the site's time zone. */
+  series: number[];
+}
+
+export interface Overview {
+  period: Period;
+  sites: SiteSummary[];
 }
