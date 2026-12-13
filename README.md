@@ -15,13 +15,13 @@ one D1 database. Deploy it on your own account, free plan included.
 
 ## Deploy
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/OWNER/app.passant.app)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Wardim-Solutions-digitales/app.passant.app)
 
 The button creates the Worker and its database on your account. There is no API
 token or secret to paste. Or from a terminal:
 
 ```bash
-git clone https://github.com/OWNER/app.passant.app && cd app.passant.app
+git clone https://github.com/Wardim-Solutions-digitales/app.passant.app && cd app.passant.app
 npm install
 npx wrangler login
 npm run deploy
