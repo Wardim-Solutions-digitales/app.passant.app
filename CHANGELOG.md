@@ -7,6 +7,19 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+### Added
+
+- Import from Edgemetry: `npm run import:edgemetry` reads the daily aggregates
+  of an Edgemetry instance and writes a SQL file that brings its history into
+  Passant, creating the sites that are missing. Days Passant counted itself
+  are never replaced. See "Coming from Edgemetry" in the README.
+
+### Fixed
+
+- The hourly job folds the finished days of every site with two D1 queries
+  instead of two per site. With about 25 sites it went over the 50 queries a
+  Worker may run on the free plan.
+
 ## [0.2.0] - 2026-12-13
 
 Several sites on one account, and a dashboard in seven sections per site.

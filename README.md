@@ -51,8 +51,8 @@ appear in the dashboard within a minute.
 
 To follow another site, open **All sites** and choose **Add a site**: the same
 line goes on that site too, and each site keeps its own time zone. The
-overview reads one query per site, so on the Workers free plan (50 queries per
-request) it holds about 45 sites.
+overview reads every site in one D1 batch, which counts as a single query on
+the free plan; it has been tried with about fifty sites on a local instance.
 
 Custom events:
 
@@ -69,6 +69,50 @@ localStorage.passant_ignore = 1;
 
 Bots and automated browsers are dropped. Pages opened on `localhost` are
 ignored unless the script tag has a `data-local` attribute.
+
+## Coming from Edgemetry
+
+Passant can take over the history of an
+[Edgemetry](https://github.com/hayaran/Edgemetry) instance: its daily
+aggregates, for every site. Set up your Passant instance first, then, from a
+clone of this repository (Node 24 or later):
+
+```bash
+npm install
+npm run import:edgemetry -- <edgemetry-database>
+```
+
+`<edgemetry-database>` is the name of Edgemetry's D1 database, as listed by
+`npx wrangler d1 list`. With several Cloudflare accounts, set
+`CLOUDFLARE_ACCOUNT_ID` for each command to the account it talks to. The
+command only reads: it prints a summary per site and writes
+`edgemetry-import.sql`, which you then apply yourself, first to a local
+database if you want to look at the result:
+
+```bash
+npx wrangler d1 execute passant --local --file edgemetry-import.sql
+npx wrangler d1 execute passant --remote --file edgemetry-import.sql
+```
+
+What to expect:
+
+- Sites that Passant does not follow yet are created, in the time zone given
+  with `--timezone` (default: the one of your computer).
+- For each site, only the days before Passant's own first visit are written,
+  so nothing Passant measured is replaced. Run both scripts side by side for
+  a few days, import, then remove Edgemetry's. The import can be run again.
+- Visitors, visits, pageviews, bounces and durations come over as they are,
+  with pages, entry and exit pages, sources, UTM tags, countries, browsers,
+  systems, devices and events. Screen sizes are left out.
+- Edgemetry keeps no row for visits without a referrer: the "Direct / none"
+  row of an imported day is what is left once the known sources are taken
+  away. For those days, the pageviews of a source are the pages opened from
+  it, not every page of the visit.
+- Edgemetry's days are UTC days, so a visit close to midnight can sit on the
+  neighbouring day.
+
+The file holds the figures of your sites: it is ignored by git, delete it
+once applied.
 
 ## What the numbers mean
 
@@ -108,6 +152,7 @@ Found a problem? See [SECURITY.md](SECURITY.md).
 | 100,000 D1 rows written per day | One per event, plus a few dozen per site per day for the daily rollup. |
 | 500 MB per database | About two million visits. |
 | 5 cron triggers per account | Passant uses one. |
+| 50 D1 queries per Worker invocation | A page or the hourly job uses a handful, whatever the number of sites: a batch counts as one query. The hourly job folds at most 40 site-days per run and takes the rest an hour later. |
 | 10 ms CPU per request | Why the slow part of password hashing runs in the browser. The Worker adds 15,000 PBKDF2 iterations of its own; on the paid plan you can raise `PBKDF2_ITERATIONS` in `wrangler.jsonc`, and passwords are re-hashed at the next sign-in. |
 
 ## Development
