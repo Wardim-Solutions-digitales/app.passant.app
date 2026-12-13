@@ -8,7 +8,8 @@ const REFRESH_MS = 30_000;
 // thirty seconds would spend the D1 rows a free plan may read in a day.
 const SLOW_REFRESH_MS = 300_000;
 const SLOW: Period[] = ['last_month', '90d', '12m'];
-export const refreshOf = (period: Period) => (SLOW.includes(period) ? SLOW_REFRESH_MS : REFRESH_MS);
+// A filtered read goes through the visits one by one: it is slow to refresh too.
+export const refreshOf = (period: Period, filtered = false) => (filtered || SLOW.includes(period) ? SLOW_REFRESH_MS : REFRESH_MS);
 
 /**
  * Loads now, then every 30 seconds while the tab is visible. `key` names what

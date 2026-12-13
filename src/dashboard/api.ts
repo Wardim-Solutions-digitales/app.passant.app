@@ -1,5 +1,5 @@
 import { stretchPassword } from '../shared/password';
-import type { Me, Overview, People, Period, Role, SetupInput, SiteInfo, SiteInput, Stats } from '../shared/types';
+import type { Filters, Me, Overview, People, Period, Role, SetupInput, SiteInfo, SiteInput, Stats } from '../shared/types';
 
 export class ApiError extends Error {
   constructor(
@@ -40,5 +40,6 @@ export const api = {
   openInvite: (token: string) => request<{ email: string }>('/api/invites/open', { token }),
   acceptInvite: async (token: string, email: string, password: string) =>
     request<{ ok: true }>('/api/invites/accept', { token, password: await stretchPassword(email, password) }),
-  stats: (siteId: number, period: Period) => request<Stats>(`/api/sites/${siteId}/stats?period=${period}`),
+  stats: (siteId: number, period: Period, filters: Filters = {}) =>
+    request<Stats>(`/api/sites/${siteId}/stats?${new URLSearchParams({ period, ...filters })}`),
 };

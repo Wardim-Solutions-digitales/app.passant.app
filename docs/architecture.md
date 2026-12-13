@@ -13,20 +13,24 @@ event table.
 |---|---|---|
 | `sessions` | One row per visit: entry and exit page, source, UTM, country, device, page and event counts (JSON). | 1 row per event |
 | `stats_daily` | Closed days, one row per dimension value. | Once per site per day, by the cron |
-| `sites`, `orgs`, `users`, `memberships` | Configuration. Every table carries `org_id` or hangs off one that does. | Rarely |
+| `sites`, `orgs`, `users`, `memberships`, `site_access`, `invites` | Configuration. Every table carries `org_id` or hangs off one that does. | Rarely |
 
 Why this shape:
 
 - **Real sessions and live numbers** come for free: the session row is current
   the moment an event lands.
 - **Exact, stackable filters**: a session row holds every dimension, so any
-  combination is one `WHERE` clause (dashboard filters arrive in phase 2).
+  combination is one `WHERE` clause. A filtered read computes every figure
+  from `sessions`, folded days included, so it costs one pass over the
+  period's visits per table of the page; the dashboard refreshes it every
+  five minutes rather than every thirty seconds.
 - **One row written per event.** The D1 free plan allows 100,000 rows written
   per day, and an update costs the same as an insert.
 - **Cheap long ranges**: twelve months read `stats_daily`, not `sessions`.
 - **Tenant isolation**: every fact table is clustered by `site_id`, and access
-  to a site goes through one authorisation query (`sites` joined to
-  `memberships`).
+  to a site goes through one authorisation rule (`MAY_READ` in
+  `src/worker/access.ts`): the user owns the site's organisation, or has a
+  row for that site in `site_access`.
 
 Options that were rejected:
 
@@ -99,8 +103,14 @@ authenticated:
 
 A script that omits `Origin` and rotates addresses can still spend the daily
 write quota. Nothing short of authentication stops that, and a tracker cannot
-authenticate. Session rows are kept after the daily rollup because the filters
-planned for the next phase need them; a retention period comes with those.
+authenticate. Session rows are kept after the daily rollup because filters
+read them; a retention period comes with SaaS mode.
+
+People join by invitation. An owner creates a link for an email address, a
+role and, for a viewer, a list of sites; the link holds a 256-bit random token
+and the database its SHA-256, so a copy of the database opens nothing. The
+link works once, for seven days, and the hourly job deletes the expired ones.
+Removing someone deletes their account, which ends their session at once.
 
 Dashboard passwords are stretched twice. The browser derives a key with 600,000
 PBKDF2-SHA256 iterations, salted with the account's email (`src/shared/password.ts`),

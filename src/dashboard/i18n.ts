@@ -38,6 +38,13 @@ const en = {
   createAccess: 'Create my access',
   inviteGoneTitle: 'This invitation is no longer valid',
   inviteGone: 'It has been used, cancelled or has expired. Ask for a new link.',
+  filters: 'Filters',
+  removeFilter: 'Remove the filter',
+  clearFilters: 'Remove all',
+  filterOn: (label: string) => `Filter on ${label}`,
+  filterNoticeFrom: (date: string) =>
+    `Filters only read the visits Passant counted itself, here since ${date}. Imported days are left out.`,
+  filterNoticeNone: 'Filters only read the visits Passant counted itself, and this site has none yet.',
   theme: 'Theme',
   theme_system: 'System',
   theme_light: 'Light',
@@ -181,6 +188,13 @@ const fr: Strings = {
   createAccess: 'Créer mon accès',
   inviteGoneTitle: "Cette invitation n'est plus valable",
   inviteGone: 'Elle a déjà servi, a été annulée ou a expiré. Demandez un nouveau lien.',
+  filters: 'Filtres',
+  removeFilter: 'Retirer le filtre',
+  clearFilters: 'Tout retirer',
+  filterOn: (label: string) => `Filtrer sur ${label}`,
+  filterNoticeFrom: (date: string) =>
+    `Les filtres ne lisent que les visites comptées par Passant lui-même, ici depuis le ${date}. Les jours importés ne sont pas pris en compte.`,
+  filterNoticeNone: "Les filtres ne lisent que les visites comptées par Passant lui-même, et ce site n'en a pas encore.",
   theme: 'Thème',
   theme_system: 'Système',
   theme_light: 'Clair',
@@ -330,10 +344,10 @@ export const fmt = {
   month: (month: string, long = false) =>
     new Date(`${month}-01T00:00:00Z`).toLocaleDateString(lang, { month: long ? 'long' : 'short', year: long ? 'numeric' : '2-digit', timeZone: 'UTC' }),
   /** Two days with their year: "15 Jan 2026 – 13 Feb 2026". */
-  range: (from: string, to: string) =>
-    [from, to]
-      .map((day) => new Date(`${day}T00:00:00Z`).toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }))
-      .join(' – '),
+  range: (from: string, to: string) => `${fmt.fullDay(from)} – ${fmt.fullDay(to)}`,
+  /** "2026-01-15" → "15 Jan 2026" / "15 janv. 2026". */
+  fullDay: (day: string): string =>
+    new Date(`${day}T00:00:00Z`).toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }),
   /** Unix seconds → "20 December" / "20 décembre". */
   date: (seconds: number) => new Date(seconds * 1000).toLocaleDateString(lang, { day: 'numeric', month: 'long' }),
   hour: (hh: string) => (lang === 'fr' ? `${Number(hh)} h` : `${hh}:00`),

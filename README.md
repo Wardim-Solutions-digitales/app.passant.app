@@ -9,11 +9,11 @@ one D1 database. Deploy it on your own account, free plan included.
 - **One row written per event**, so a small site fits the D1 free plan.
 - Interface in English and French.
 
-> **Status: phase 2 in progress.** Several sites on one owner account, with a
-> page that shows them all, and six periods from today to twelve months, each
-> compared with the one before. More
-> users and roles, filters, goals, public dashboards, CSV export, e-mail
-> reports and the hosted service come in later phases.
+> **Status: phase 2 in progress.** Several sites on one instance, with a page
+> that shows them all; six periods from today to twelve months, each compared
+> with the one before; filters; owners and viewers, invited by link. Goals,
+> public dashboards, CSV export, e-mail reports and the hosted service come in
+> later phases.
 
 ## Deploy
 
@@ -136,7 +136,31 @@ once applied.
   change is shown when the site's history does not cover the whole earlier
   period.
 
+- **Filters**: click a row of any table (a source, a country, a page, an
+  event) and every figure of the site is counted over the visits that match.
+  Filtering on a page keeps the visits that read it; on an event, the visits
+  that sent it, which answers "where do the visits that asked for a quote
+  come from?". Filters read the visits Passant counted itself: days imported
+  from another tool hold sums only, and the dashboard says from which day the
+  filtered figures start.
+
 More in [docs/architecture.md](docs/architecture.md).
+
+## Giving someone access
+
+An **owner** reads every site, adds sites and decides who else comes in. A
+**viewer** reads the sites you choose for them and nothing else, which is
+what a client needs.
+
+Open **Access**, enter the person's email address, choose the role and, for a
+viewer, the sites. Passant gives you a link to send yourself: a self-hosted
+instance sends no email. The link works once, for seven days; the person
+chooses their own password. From the same page you can change a viewer's
+sites, cancel an invitation, or remove someone, which deletes their account
+and ends their session.
+
+There is no "forgot my password" yet: remove the person and invite them
+again.
 
 ## Security and privacy
 
@@ -150,6 +174,9 @@ More in [docs/architecture.md](docs/architecture.md).
   from it with 600,000 PBKDF2 iterations, which the Worker hashes again.
 - Sign-in attempts are throttled without storing IP addresses, and signing out
   ends the session on every device.
+- An invitation link carries a random token of which the database keeps only a
+  hash. The token sits after the `#` of the link, so it is not sent to the
+  server when the page is opened and does not appear in logs.
 
 Found a problem? See [SECURITY.md](SECURITY.md).
 

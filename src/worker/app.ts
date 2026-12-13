@@ -3,7 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
 
-import { type Me, PERIODS, type Period, type Role, type SiteInfo } from '../shared/types';
+import { DIMENSIONS, type Filters, type Me, PERIODS, type Period, type Role, type SiteInfo } from '../shared/types';
 import { MAY_READ, acceptInvite, cancelInvite, createInvite, listPeople, owner, readInvite, removePerson, updatePerson } from './access';
 import { type AppEnv, DOMAIN, currentUser, login, setup, signOut, text } from './auth';
 import { collect, normalizeDomain } from './ingest';
@@ -111,7 +111,16 @@ app.get('/api/sites/:id/stats', async (c) => {
     .first<SiteRow>();
   if (!site) return c.json({ error: 'not_found' }, 404);
 
-  return c.json(await getStats(c.env.DB, site, period, Math.floor(Date.now() / 1000)));
+  // A filter is a dimension given in the address: ?country=BE&referrer=google.com.
+  const filters: Filters = {};
+  for (const dim of DIMENSIONS) {
+    const value = c.req.query(dim);
+    if (value === undefined) continue;
+    if (value.length > 1000) return c.json({ error: 'filter' }, 400);
+    filters[dim] = value;
+  }
+
+  return c.json(await getStats(c.env.DB, site, period, Math.floor(Date.now() / 1000), filters));
 });
 
 // Who has access: read and changed by owners only (access.ts checks it).

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
-import type { Dimension, Period, SiteInfo, Stats } from '../shared/types';
+import { DIMENSIONS, type Dimension, type Filters, type Period, type SiteInfo, type Stats } from '../shared/types';
 import { api } from './api';
 import { Chart } from './Chart';
 import { Globe, type Mark } from './Globe';
@@ -12,17 +12,31 @@ import { placeOf } from './places';
 export const TABS = ['overview', 'pages', 'sources', 'geo', 'tech', 'events', 'settings'] as const;
 export type Tab = (typeof TABS)[number];
 
+/** The filters in force, and how a row of any table sets or lifts one. */
+const FilterContext = createContext<{ filters: Filters; toggle: (dim: Dimension, val: string) => void }>({ filters: {}, toggle: () => undefined });
+
 const hrefOf = (site: SiteInfo, tab: Tab) => (tab === 'overview' ? `#/site/${site.id}` : `#/site/${site.id}/${tab}`);
 
 /** One site: its sections, all drawn from a single answer so switching is instant. */
 export function SitePage(props: { site: SiteInfo; tab: Tab; period: Period; onPeriod: (period: Period) => void }) {
   const { site, tab, period } = props;
-  const { data, stale, failed } = usePolled(`${site.id}/${period}`, () => api.stats(site.id, period), refreshOf(period));
+  // Kept while the reader changes section or period; a new site starts without any.
+  const [filters, setFilters] = useState<Filters>({});
+  const filtered = Object.keys(filters).length > 0;
+  const { data, stale, failed } = usePolled(
+    `${site.id}/${period}/${JSON.stringify(filters)}`,
+    () => api.stats(site.id, period, filters),
+    refreshOf(period, filtered),
+  );
+  // One value per table: picking the value in force lifts the filter.
+  const toggle = (dim: Dimension, val: string) =>
+    setFilters(({ [dim]: current, ...others }) => (current === val ? others : { ...others, [dim]: val }));
 
   return (
-    <>
+    <FilterContext value={{ filters, toggle }}>
       <PageHead title={site.domain} live={data ? data.live : null} period={period} onPeriod={props.onPeriod} />
       <SiteTabs site={site} tab={tab} />
+      {filtered && tab !== 'settings' && <ActiveFilters stats={data} onClear={() => setFilters({})} />}
       {failed && <p role="alert" className="form-error">{t.error}</p>}
 
       {tab === 'settings' ? (
@@ -55,6 +69,34 @@ export function SitePage(props: { site: SiteInfo; tab: Tab; period: Period; onPe
       ) : (
         !failed && <p className="center">{t.loading}</p>
       )}
+    </FilterContext>
+  );
+}
+
+/** The filters in force, each with its way out, and what they cannot see. */
+function ActiveFilters({ stats, onClear }: { stats: Stats | null; onClear: () => void }) {
+  const { filters, toggle } = useContext(FilterContext);
+  const active = DIMENSIONS.filter((dim) => filters[dim] !== undefined);
+  // Days brought in from another tool hold sums only: say where the filtered figures start.
+  const since = stats?.filteredFrom;
+  const blind = since != null && (since === '' || since > stats!.from);
+  return (
+    <>
+      <div className="filters" role="group" aria-label={t.filters}>
+        <span className="muted" aria-hidden="true">{t.filters}</span>
+        {active.map((dim) => {
+          const label = `${t[dim]} : ${rowLabel(dim, filters[dim]!)}`;
+          return (
+            <button key={dim} type="button" className="chip" onClick={() => toggle(dim, filters[dim]!)}>
+              <span className="sr-only">{t.removeFilter} </span>
+              {label}
+              <span aria-hidden="true"> ×</span>
+            </button>
+          );
+        })}
+        {active.length > 1 && <button type="button" className="quiet" onClick={onClear}>{t.clearFilters}</button>}
+      </div>
+      {blind && <p className="notice">{since ? t.filterNoticeFrom(fmt.fullDay(since)) : t.filterNoticeNone}</p>}
     </>
   );
 }
@@ -211,6 +253,7 @@ function Rows(props: { stats: Stats; dim: Dimension; limit?: number; full?: bool
   const rows = limit ? all.slice(0, limit) : all;
   const max = Math.max(1, ...rows.map((row) => row.visitors));
   const isEvent = dim === 'event';
+  const { filters, toggle } = useContext(FilterContext);
   // Events are weighed as a conversion rate: times it happened, per visit.
   const weight = (row: (typeof rows)[number]) =>
     isEvent ? row.pageviews / stats.totals.sessions : row.visitors / stats.totals.visitors;
@@ -236,7 +279,15 @@ function Rows(props: { stats: Stats; dim: Dimension; limit?: number; full?: bool
             <tr key={row.val}>
               <th scope="row">
                 <span className="share" style={{ width: `${(row.visitors / max) * 100}%` }} aria-hidden="true" />
-                <span className="name" title={rowLabel(dim, row.val)}>{rowLabel(dim, row.val)}</span>
+                <button
+                  type="button"
+                  className="name"
+                  aria-pressed={filters[dim] === row.val}
+                  title={t.filterOn(rowLabel(dim, row.val))}
+                  onClick={() => toggle(dim, row.val)}
+                >
+                  {rowLabel(dim, row.val)}
+                </button>
               </th>
               <td>{fmt.int(row.visitors)}</td>
               <td>{fmt.int(row.pageviews)}</td>

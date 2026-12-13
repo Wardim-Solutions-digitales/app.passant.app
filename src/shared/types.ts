@@ -69,6 +69,9 @@ export const DIMENSIONS = [
 ] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 
+/** One value per dimension; a visit must match them all. For `page` and `event`: visits that read the page, or sent the event. */
+export type Filters = Partial<Record<Dimension, string>>;
+
 export interface Metrics {
   /** Unique per day; over several days, the sum of the daily figures. */
   visitors: number;
@@ -100,6 +103,14 @@ export interface Stats extends Range {
   totals: Metrics;
   /** Custom events of every name, counted once each time they are sent. */
   events: number;
+  /** The filters these figures were read with. */
+  filters: Filters;
+  /**
+   * Set when filters are on and the site has days that hold sums only (an
+   * import), which no filter can read: the first day it has visits for, or ''
+   * if it has none. Null otherwise.
+   */
+  filteredFrom: string | null;
   /** What one point of `series` covers. */
   step: Step;
   /** `t` is an hour ("00".."23"), a day ("2026-03-10") or a month ("2026-03"). */

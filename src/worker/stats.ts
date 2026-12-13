@@ -7,7 +7,7 @@
  * therefore the same before and after its day is folded.
  */
 
-import { DIMENSIONS, type Dimension, type Metrics, type Overview, type Period, type Range, type Row, type Stats, type Step } from '../shared/types';
+import { DIMENSIONS, type Dimension, type Filters, type Metrics, type Overview, type Period, type Range, type Row, type Stats, type Step } from '../shared/types';
 import { MAY_READ } from './access';
 import { SESSION_GAP } from './ingest';
 import { localParts, monthStart, shiftDay, yearBefore } from './time';
@@ -61,7 +61,7 @@ function fromSessions(dim: Dim, extraWhere = ''): string {
 }
 
 /** Per-day rows of one dimension: stored up to ?4 (rolled_day), live after it. */
-function rows(dim: Dim): string {
+function storedOrLive(dim: Dim): string {
   return `SELECT ${COLUMNS} FROM stats_daily
           WHERE site_id = ?1 AND dim = '${dim}' AND day BETWEEN ?2 AND ?3 AND day <= ?4
           UNION ALL
@@ -102,21 +102,46 @@ function ticksOf(step: Step, { from, to }: Range): string[] {
   return ticks;
 }
 
-const EVENTS = `SELECT COALESCE(SUM(pageviews), 0) AS events FROM (${rows('event')})`;
+const eventsOf = (source: string) => `SELECT COALESCE(SUM(pageviews), 0) AS events FROM (${source})`;
+const EVENTS = eventsOf(storedOrLive('event'));
 
-/** The first day a site has figures for, stored or not. ?1 site. */
-const FIRST_DAY = `SELECT MIN(day) AS day FROM (
-  SELECT MIN(day) AS day FROM stats_daily WHERE site_id = ?1 AND dim = 'total'
-  UNION ALL SELECT MIN(day) FROM sessions WHERE site_id = ?1)`;
+/** How a filter on each dimension narrows the visits. `p` is the placeholder of its value. */
+const MATCH: Record<Dimension, (p: string) => string> = {
+  page: (p) => `EXISTS (SELECT 1 FROM json_each(sessions.paths) WHERE key = ${p})`,
+  entry: (p) => `sessions.entry_path = ${p}`,
+  exit: (p) => `sessions.exit_path = ${p}`,
+  referrer: (p) => `sessions.referrer = ${p}`,
+  utm_source: (p) => `sessions.utm_source = ${p}`,
+  utm_medium: (p) => `sessions.utm_medium = ${p}`,
+  utm_campaign: (p) => `sessions.utm_campaign = ${p}`,
+  country: (p) => `sessions.country = ${p}`,
+  browser: (p) => `sessions.browser = ${p}`,
+  os: (p) => `sessions.os = ${p}`,
+  device: (p) => `sessions.device = ${p}`,
+  event: (p) => `EXISTS (SELECT 1 FROM json_each(sessions.event_names) WHERE key = ${p})`,
+};
 
-export async function getStats(db: D1Database, site: SiteRow, period: Period, now: number): Promise<Stats> {
+/** The first day a site has visits for, and the first it has stored sums for. ?1 site. */
+const FIRST_DAYS = `SELECT (SELECT MIN(day) FROM sessions WHERE site_id = ?1) AS visit,
+  (SELECT MIN(day) FROM stats_daily WHERE site_id = ?1 AND dim = 'total') AS stored`;
+
+export async function getStats(db: D1Database, site: SiteRow, period: Period, now: number, filters: Filters = {}): Promise<Stats> {
   const { from, to, previous } = resolvePeriod(period, site.timezone, now);
   const step = stepOf(period);
-  const range = [site.id, from, to, site.rolled_day];
-  const before = [site.id, previous?.from, previous?.to, site.rolled_day];
+
+  // A stored day is a sum, and only the visits themselves can be filtered: a
+  // filtered read computes every figure from `sessions`, folded days included.
+  // shortcut: that is one pass over the period's visits per table of the
+  // page; store filtered sums if a busy site makes it slow or costly in rows read.
+  const active = DIMENSIONS.filter((dim) => filters[dim] !== undefined);
+  const filtered = active.length > 0;
+  const narrowed = active.map((dim, i) => `AND ${MATCH[dim](`?${i + 4}`)}`).join(' ');
+  const rows = (dim: Dim) => (filtered ? fromSessions(dim, narrowed) : storedOrLive(dim));
+  const bound = (days: Range) => [site.id, days.from, days.to, ...(filtered ? active.map((dim) => filters[dim]) : [site.rolled_day])];
+  const range = bound({ from, to });
 
   // One batch, one round trip to D1.
-  const [totals, series, live, events, ...rest] = await db.batch<Record<string, unknown>>([
+  const [totals, series, live, events, first, ...rest] = await db.batch<Record<string, unknown>>([
     db.prepare(`SELECT ${SUMS} FROM (${rows('total')})`).bind(...range),
     db
       .prepare(
@@ -128,7 +153,8 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
     db
       .prepare('SELECT COUNT(DISTINCT visitor) AS live FROM sessions WHERE site_id = ?1 AND day IN (?2, ?3) AND last_ts >= ?4')
       .bind(site.id, to, shiftDay(to, -1), now - 300),
-    db.prepare(EVENTS).bind(...range),
+    db.prepare(eventsOf(rows('event'))).bind(...range),
+    db.prepare(FIRST_DAYS).bind(site.id),
     ...DIMENSIONS.map((dim) =>
       db
         .prepare(`SELECT val, ${SUMS} FROM (${rows(dim)}) GROUP BY val ORDER BY visitors DESC, pageviews DESC, val LIMIT ${TOP}`)
@@ -136,16 +162,19 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
     ),
     ...(previous
       ? [
-          db.prepare(FIRST_DAY).bind(site.id),
-          db.prepare(`SELECT ${SUMS} FROM (${rows('total')})`).bind(...before),
-          db.prepare(EVENTS).bind(...before),
+          db.prepare(`SELECT ${SUMS} FROM (${rows('total')})`).bind(...bound(previous)),
+          db.prepare(eventsOf(rows('event'))).bind(...bound(previous)),
         ]
       : []),
   ]);
   const breakdowns = rest.slice(0, DIMENSIONS.length);
-  const [first, totalsBefore, eventsBefore] = rest.slice(DIMENSIONS.length).map((piece) => piece.results[0]);
+  const [totalsBefore, eventsBefore] = rest.slice(DIMENSIONS.length).map((piece) => piece.results[0]);
+  const { visit, stored } = first!.results[0] as { visit: string | null; stored: string | null };
+  // A filter reads visits only; without one, an imported day counts as history too.
+  const firstDay = filtered ? visit : [visit, stored].filter((day) => day !== null).sort()[0];
   // A period the site was not yet followed for would read as a jump from nothing.
-  const whole = previous && typeof first?.day === 'string' && first.day <= previous.from;
+  const whole = previous && firstDay != null && firstDay <= previous.from;
+  const sumsOnly = stored !== null && (visit === null || stored < visit);
 
   const points = new Map((series!.results as Array<{ t: string; visitors: number; pageviews: number }>).map((p) => [p.t, p]));
   const ticks = ticksOf(step, { from, to });
@@ -158,6 +187,8 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
     live: (live!.results[0]?.live as number | undefined) ?? 0,
     totals: totals!.results[0] as unknown as Metrics,
     events: (events!.results[0]?.events as number | undefined) ?? 0,
+    filters: Object.fromEntries(active.map((dim) => [dim, filters[dim]])),
+    filteredFrom: filtered && sumsOnly ? (visit ?? '') : null,
     step,
     previous: whole
       ? {
@@ -181,8 +212,8 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
  */
 const summary = (hourly: boolean) => `
   SELECT 'total' AS k, day AS t, SUM(visitors) AS visitors, SUM(sessions) AS sessions, SUM(pageviews) AS pageviews
-    FROM (${rows('total')}) GROUP BY day
-  ${hourly ? `UNION ALL SELECT 'hour', val, SUM(visitors), 0, 0 FROM (${rows('hour')}) GROUP BY val` : ''}
+    FROM (${storedOrLive('total')}) GROUP BY day
+  ${hourly ? `UNION ALL SELECT 'hour', val, SUM(visitors), 0, 0 FROM (${storedOrLive('hour')}) GROUP BY val` : ''}
   UNION ALL SELECT 'event', '', 0, 0, events FROM (${EVENTS})
   UNION ALL SELECT 'live', '', COUNT(DISTINCT visitor), 0, 0 FROM sessions
     WHERE site_id = ?1 AND day IN (?3, ?5) AND last_ts >= ?6`;

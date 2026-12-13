@@ -15,10 +15,23 @@ files in `migrations/` and are applied by `npm run deploy`.
   before, when the site's history covers that period; the dates of both
   periods are written under the figures.
 
+- Filters: clicking a row of any table counts every figure of the site over
+  the visits that match, and several filters combine. Filters read the visits
+  Passant counted itself, not days imported from another tool; the dashboard
+  says so when it matters.
+- Viewers: an owner invites someone by link, as an owner or as a viewer of
+  chosen sites, and manages it all on a new Access page. A viewer reads
+  those sites and nothing else. See "Giving someone access" in the README.
+- A choice of theme at the bottom of every page: light, dark, or the one of
+  the device.
+
 ### Changed
 
-- Long periods (last month, 90 days, 12 months) refresh every five minutes
-  instead of every thirty seconds, to spare the D1 rows read per day.
+- Long periods (last month, 90 days, 12 months) and filtered figures refresh
+  every five minutes instead of every thirty seconds, to spare the D1 rows
+  read per day.
+- The database gains two tables (`site_access`, `invites`). `npm run deploy`
+  applies the migration.
 
 ## [0.3.0] - 2026-12-13
 

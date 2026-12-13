@@ -139,6 +139,10 @@ a.wordmark { text-decoration: none; }
   .account span { display: none; }
   .appbar .wordmark { gap: 0; font-size: 0; }
   .crumb, .crumb-sep, .switcher kbd { display: none; }
+  /* The way to the access page has no other door on a phone. With the
+     address hidden nothing here can shrink: the site's name gives way instead. */
+  .account .crumb { display: inline; }
+  .account { flex: none; }
   .switch { position: static; }
   .switch-panel { top: 3.75rem; left: 1rem; right: 1rem; width: auto; }
 }
@@ -291,6 +295,14 @@ table.narrow :is(th, td):nth-child(3) { display: none; }
 }
 .name { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty { padding: 0.5rem 0; }
+/* A row's name is the button that filters the site on it. */
+button.name { width: 100%; padding: 0; border: 0; border-radius: 0; background: none; text-align: left; font-weight: inherit; }
+button.name:hover { text-decoration: underline; }
+button.name[aria-pressed='true'] { font-weight: 650; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; font-size: 0.9rem; }
+.chip { max-width: 100%; padding: 0.25rem 0.75rem; border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip:hover { border-color: var(--text); }
+.filters + .notice { margin: 0 0 1rem; }
 
 .snippet { display: flex; gap: 0.5rem; align-items: center; }
 .snippet code { flex: 1; overflow-x: auto; white-space: nowrap; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--page); font-size: 0.85rem; }
