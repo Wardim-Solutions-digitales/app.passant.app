@@ -17,8 +17,14 @@ one D1 database. Deploy it on your own account, free plan included.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Wardim-Solutions-digitales/app.passant.app)
 
-The button creates the Worker and its database on your account. There is no API
-token or secret to paste. Or from a terminal:
+The button creates the Worker and its database on your account, and a copy of
+this repository on your Git account. There is no API token or secret to paste.
+
+For a second instance on the same account, change the project name and choose
+**Create new** in the database list with another name: the form otherwise
+selects the database that already carries the default name.
+
+Or from a terminal:
 
 ```bash
 git clone https://github.com/Wardim-Solutions-digitales/app.passant.app && cd app.passant.app
