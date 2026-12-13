@@ -94,7 +94,13 @@ export async function sessionsOf(site: Site): Promise<SessionRow[]> {
 /** The real database, with a running total of what its statements cost. */
 export function metered(db: D1Database): { db: D1Database; cost: { written: number; read: number; queries: number } } {
   const cost = { written: 0, read: 0, queries: 0 };
-  const wrap = (statement: D1PreparedStatement): D1PreparedStatement =>
+  const real = new WeakMap<D1PreparedStatement, D1PreparedStatement>();
+  const wrap = (statement: D1PreparedStatement): D1PreparedStatement => {
+    const wrapped = wrapOne(statement);
+    real.set(wrapped, statement);
+    return wrapped;
+  };
+  const wrapOne = (statement: D1PreparedStatement): D1PreparedStatement =>
     new Proxy(statement, {
       get(target, property) {
         if (property === 'bind') return (...values: unknown[]) => wrap(target.bind(...values));
@@ -122,6 +128,18 @@ export function metered(db: D1Database): { db: D1Database; cost: { written: numb
   const proxy = new Proxy(db, {
     get(target, property) {
       if (property === 'prepare') return (sql: string) => wrap(target.prepare(sql));
+      if (property === 'batch') {
+        // Cloudflare counts a batch as one query against the per-invocation allowance.
+        return async (statements: D1PreparedStatement[]) => {
+          const results = await target.batch(statements.map((statement) => real.get(statement) ?? statement));
+          for (const result of results) {
+            cost.written += result.meta.rows_written;
+            cost.read += result.meta.rows_read;
+          }
+          cost.queries += 1;
+          return results;
+        };
+      }
       return Reflect.get(target, property);
     },
   });

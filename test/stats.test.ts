@@ -6,7 +6,7 @@ import { createExecutionContext, createScheduledController, waitOnExecutionConte
 import { runCron } from '../src/worker/cron';
 import worker from '../src/worker/index';
 import { getStats, rollup } from '../src/worker/stats';
-import { CHROME, IPHONE, OWNER, type Site, call, hit, seedSite, sessionsOf, setup } from './helpers';
+import { CHROME, IPHONE, OWNER, type Site, call, hit, metered, seedSite, sessionsOf, setup } from './helpers';
 
 const at = (iso: string) => Date.parse(iso) / 1000;
 
@@ -193,6 +193,45 @@ describe('daily rollup', () => {
     expect((await siteRow(site)).rolled_day).toBe('');
     await rollup(env.DB, at('2026-03-10T11:30:00Z')); // 00:30 on the 11th, local
     expect((await siteRow(site)).rolled_day).toBe('2026-03-10');
+  });
+});
+
+describe('daily rollup of many sites', () => {
+  it('folds a day of thirty sites within the query allowance of the free plan', async () => {
+    const sites: Site[] = [];
+    for (let i = 0; i < 30; i += 1) {
+      const site = await seedSite();
+      await hit(site, { ...A, at: '2026-03-10T10:00:00Z' });
+      sites.push(site);
+    }
+    const { db, cost } = metered(env.DB);
+
+    expect(await rollup(db, at('2026-03-11T08:00:00Z'))).toBe(30);
+
+    // The Workers free plan allows 50 D1 queries per invocation.
+    expect(cost.queries).toBeLessThanOrEqual(5);
+    for (const site of sites) expect((await siteRow(site)).rolled_day).toBe('2026-03-10');
+  });
+
+  it('takes a long backlog over several runs, oldest days first', async () => {
+    // Three sites with fifteen unfolded days each: more than one run takes.
+    const sites = [await seedSite(), await seedSite(), await seedSite()];
+    for (const site of sites) {
+      for (let day = 1; day <= 15; day += 1) {
+        await hit(site, { ...A, at: `2026-02-${String(day).padStart(2, '0')}T10:00:00Z` });
+      }
+    }
+    const last = sites[2]!;
+    const before = await stats(last, '30d', '2026-02-16T08:00:00Z');
+
+    expect(await rollup(env.DB, at('2026-02-16T08:00:00Z'))).toBe(40);
+    expect((await siteRow(last)).rolled_day).toBe('2026-02-10');
+    expect(await stats(last, '30d', '2026-02-16T08:00:00Z')).toEqual(before);
+
+    expect(await rollup(env.DB, at('2026-02-16T08:00:00Z'))).toBe(5);
+    expect(await rollup(env.DB, at('2026-02-16T08:00:00Z'))).toBe(0);
+    for (const site of sites) expect((await siteRow(site)).rolled_day).toBe('2026-02-15');
+    expect(await stats(last, '30d', '2026-02-16T08:00:00Z')).toEqual(before);
   });
 });
 

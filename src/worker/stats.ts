@@ -153,9 +153,8 @@ export async function getOverview(db: D1Database, userId: number, period: Period
 
   const hourly = period === 'today';
   const ranges = sites.map((site) => resolvePeriod(period, site.timezone, now));
-  // shortcut: one statement per site, and the Workers free plan allows 50 D1
-  // queries per invocation; page this list before an account follows more
-  // than about 45 sites.
+  // One statement per site in one batch, which D1 counts as a single query.
+  // shortcut: not measured beyond thirty sites; page this list if it gets slow.
   const pieces = await db.batch<{ k: string; t: string; visitors: number; sessions: number; pageviews: number }>(
     sites.map((site, i) =>
       db.prepare(summary(hourly)).bind(site.id, ranges[i]!.from, ranges[i]!.to, site.rolled_day, shiftDay(ranges[i]!.to, -1), now - 300),
@@ -182,6 +181,11 @@ export async function getOverview(db: D1Database, userId: number, period: Period
   };
 }
 
+// shortcut: at most this many days folded per run, so the batch stays far
+// from D1's 30-second limit; the next hourly run takes the rest. Raise it if
+// an instance follows more than forty sites.
+const MAX_FOLDS = 40;
+
 /**
  * Fold finished local days into stats_daily, oldest first, for every site.
  *
@@ -190,38 +194,40 @@ export async function getOverview(db: D1Database, userId: number, period: Period
  * Returns the number of days folded.
  */
 export async function rollup(db: D1Database, now: number): Promise<number> {
-  // shortcut: one query per site plus one batch per folded day; the Workers
-  // free plan allows 50 D1 queries per invocation, so batch across sites
-  // before running an instance with more than a few dozen sites.
-  const { results: sites } = await db.prepare('SELECT id, timezone, rolled_day FROM sites').all<SiteRow>();
-  let folded = 0;
+  // Every site's unfolded days in one query: the Workers free plan allows 50
+  // D1 queries per invocation, and a query per site would spend them at 25 sites.
+  const { results: days } = await db
+    .prepare(
+      `SELECT sites.id, sites.timezone, s.day, MAX(s.last_ts) AS last
+       FROM sites JOIN sessions s ON s.site_id = sites.id AND s.day > sites.rolled_day
+       GROUP BY sites.id, s.day ORDER BY sites.id, s.day`,
+    )
+    .all<{ id: number; timezone: string; day: string; last: number }>();
 
-  for (const site of sites) {
-    const today = localParts(site.timezone, now).day;
-    const { results: days } = await db
-      .prepare(
-        `SELECT day, MAX(last_ts) AS last FROM sessions
-         WHERE site_id = ?1 AND day > ?2 AND day < ?3 GROUP BY day ORDER BY day LIMIT 7`,
-      )
-      .bind(site.id, site.rolled_day, today)
-      .all<{ day: string; last: number }>();
-
-    for (const { day, last } of days) {
-      // A session of that day is still open; later days must wait their turn.
-      if (last >= now - SESSION_GAP) break;
-      await db.batch([
-        ...ALL_DIMS.map((dim) =>
-          db
-            .prepare(
-              `INSERT OR REPLACE INTO stats_daily (site_id, dim, ${COLUMNS})
-               SELECT ?1, '${dim}', ${COLUMNS} FROM (${fromSessions(dim)})`,
-            )
-            .bind(site.id, day, day),
-        ),
-        db.prepare('UPDATE sites SET rolled_day = ?2 WHERE id = ?1').bind(site.id, day),
-      ]);
-      folded += 1;
-    }
+  const folds: Array<{ id: number; day: string }> = [];
+  let waiting = 0;
+  for (const { id, timezone, day, last } of days) {
+    if (folds.length === MAX_FOLDS) break;
+    if (id === waiting || day >= localParts(timezone, now).day) continue;
+    // A session of that day is still open; the site's later days must wait their turn.
+    if (last >= now - SESSION_GAP) waiting = id;
+    else folds.push({ id, day });
   }
-  return folded;
+  if (folds.length === 0) return 0;
+
+  // One batch, which counts as one query: every day is folded or none is.
+  await db.batch(
+    folds.flatMap(({ id, day }) => [
+      ...ALL_DIMS.map((dim) =>
+        db
+          .prepare(
+            `INSERT OR REPLACE INTO stats_daily (site_id, dim, ${COLUMNS})
+             SELECT ?1, '${dim}', ${COLUMNS} FROM (${fromSessions(dim)})`,
+          )
+          .bind(id, day, day),
+      ),
+      db.prepare('UPDATE sites SET rolled_day = ?2 WHERE id = ?1').bind(id, day),
+    ]),
+  );
+  return folds.length;
 }
