@@ -23,7 +23,8 @@ export interface SetupInput extends SiteInput {
   password: string;
 }
 
-export const PERIODS = ['today', '7d', '30d'] as const;
+/** `12m` is twelve calendar months, the current one included; `last_month` the whole month before this one. */
+export const PERIODS = ['today', '7d', '30d', 'last_month', '90d', '12m'] as const;
 export type Period = (typeof PERIODS)[number];
 
 export const DIMENSIONS = [
@@ -53,23 +54,36 @@ export interface Metrics {
   duration: number;
 }
 
+export type Step = 'hour' | 'day' | 'month';
+
+/** Site-local days, inclusive. */
+export interface Range {
+  from: string;
+  to: string;
+}
+
 export interface Row extends Metrics {
   val: string;
 }
 
-export interface Stats {
+export interface Stats extends Range {
   site: SiteInfo;
   period: Period;
-  /** Site-local days, inclusive. */
-  from: string;
-  to: string;
   /** Visitors with an event in the last five minutes. */
   live: number;
   totals: Metrics;
   /** Custom events of every name, counted once each time they are sent. */
   events: number;
-  /** One point per hour (`t` = "00".."23") for a single day, else one per day. */
+  /** What one point of `series` covers. */
+  step: Step;
+  /** `t` is an hour ("00".."23"), a day ("2026-03-10") or a month ("2026-03"). */
   series: Array<{ t: string; visitors: number; pageviews: number }>;
+  /**
+   * The same figures for the period just before (for `12m`, the same days a
+   * year earlier). Null for a single day, and when the site's history does
+   * not go back to the first day of that period.
+   */
+  previous: (Range & Pick<Metrics, 'visitors' | 'sessions' | 'pageviews'> & { events: number }) | null;
   /** Top ten values per dimension. For `event`, pageviews is the event count. */
   breakdowns: Record<Dimension, Row[]>;
 }
@@ -82,7 +96,7 @@ export interface SiteSummary {
   sessions: number;
   pageviews: number;
   events: number;
-  /** Visitors per hour for a single day, else per day; in the site's time zone. */
+  /** Visitors per hour for a single day, per month for `12m`, else per day; in the site's time zone. */
   series: number[];
 }
 

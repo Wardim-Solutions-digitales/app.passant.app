@@ -5,7 +5,7 @@ import { api } from './api';
 import { Chart } from './Chart';
 import { Globe, type Mark } from './Globe';
 import { fmt, t } from './i18n';
-import { PageHead, Tiles, usePolled } from './parts';
+import { PageHead, Tiles, refreshOf, usePolled } from './parts';
 import { placeOf } from './places';
 
 /** The sections of a site, in the order of the bar. The first is the home of the site. */
@@ -17,7 +17,7 @@ const hrefOf = (site: SiteInfo, tab: Tab) => (tab === 'overview' ? `#/site/${sit
 /** One site: its sections, all drawn from a single answer so switching is instant. */
 export function SitePage(props: { site: SiteInfo; tab: Tab; period: Period; onPeriod: (period: Period) => void }) {
   const { site, tab, period } = props;
-  const { data, stale, failed } = usePolled(`${site.id}/${period}`, () => api.stats(site.id, period));
+  const { data, stale, failed } = usePolled(`${site.id}/${period}`, () => api.stats(site.id, period), refreshOf(period));
 
   return (
     <>
@@ -86,16 +86,26 @@ function Headline({ stats }: { stats: Stats }) {
     [t.visitDuration, sessions ? fmt.duration(duration / sessions) : '–'],
   ];
   const named = stats.breakdowns.event.slice(0, 3).map((row) => `${row.val} ${fmt.int(row.pageviews)}`);
+  const before = stats.previous;
+  const change = (now: number, then: number | undefined) => {
+    if (then === undefined || (then === 0 && now === 0)) return null;
+    return { text: then === 0 ? t.wasZero : fmt.change(now / then - 1), label: t.vsBefore(fmt.int(then)) };
+  };
   return (
     <>
       <Tiles
         tiles={[
-          { label: t.visitors, value: fmt.int(visitors), note: stats.from === stats.to ? undefined : t.visitorsNote },
-          { label: t.visits, value: fmt.int(sessions) },
-          { label: t.pageviews, value: fmt.int(pageviews) },
-          { label: t.event, value: fmt.int(stats.events), sub: named.join(' · ') || t.noneYet, key: true },
+          { label: t.visitors, value: fmt.int(visitors), change: change(visitors, before?.visitors), note: stats.from === stats.to ? undefined : t.visitorsNote },
+          { label: t.visits, value: fmt.int(sessions), change: change(sessions, before?.sessions) },
+          { label: t.pageviews, value: fmt.int(pageviews), change: change(pageviews, before?.pageviews) },
+          { label: t.event, value: fmt.int(stats.events), change: change(stats.events, before?.events), sub: named.join(' · ') || t.noneYet, key: true },
         ]}
       />
+      {stats.from !== stats.to && (
+        <p className="range">
+          {fmt.range(stats.from, stats.to)} · {before ? t.comparedWith(fmt.range(before.from, before.to)) : t.noComparison}
+        </p>
+      )}
       <dl className="ratios">
         {ratios.map(([label, value]) => (
           <div key={label}>
@@ -126,7 +136,7 @@ function OverviewTab({ site, stats }: { site: SiteInfo; stats: Stats }) {
       {stats.totals.sessions === 0 && (
         <p className="notice">{t.installWaiting} <a href={hrefOf(site, 'settings')}>{t.seeScript}</a></p>
       )}
-      <Chart series={stats.series} hourly={stats.from === stats.to} />
+      <Chart series={stats.series} step={stats.step} />
       <div className="cards">
         {SUMMARY.map(([dim, tab]) => (
           <section key={dim} className="card">

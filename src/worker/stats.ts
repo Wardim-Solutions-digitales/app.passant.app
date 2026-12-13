@@ -7,9 +7,9 @@
  * therefore the same before and after its day is folded.
  */
 
-import { DIMENSIONS, type Dimension, type Metrics, type Overview, type Period, type Row, type Stats } from '../shared/types';
+import { DIMENSIONS, type Dimension, type Metrics, type Overview, type Period, type Range, type Row, type Stats, type Step } from '../shared/types';
 import { SESSION_GAP } from './ingest';
-import { localParts, shiftDay } from './time';
+import { localParts, monthStart, shiftDay, yearBefore } from './time';
 
 export interface SiteRow {
   id: number;
@@ -71,31 +71,57 @@ function rows(dim: Dim): string {
 // tabs of a site switch without waiting; page the lists if a site needs more.
 const TOP = 100;
 
-export function resolvePeriod(period: Period, timezone: string, now: number): { from: string; to: string } {
-  const to = localParts(timezone, now).day;
-  return { from: shiftDay(to, period === 'today' ? 0 : period === '7d' ? -6 : -29), to };
+const DAYS: Partial<Record<Period, number>> = { '7d': 7, '30d': 30, '90d': 90 };
+
+/** The days a period covers today in a time zone, and the days to compare them with. */
+export function resolvePeriod(period: Period, timezone: string, now: number): Range & { previous: Range | null } {
+  const today = localParts(timezone, now).day;
+  if (period === 'today') return { from: today, to: today, previous: null };
+  if (period === 'last_month') {
+    const from = monthStart(today, -1);
+    return { from, to: shiftDay(monthStart(today), -1), previous: { from: monthStart(today, -2), to: shiftDay(from, -1) } };
+  }
+  if (period === '12m') {
+    const from = monthStart(today, -11);
+    return { from, to: today, previous: { from: yearBefore(from), to: yearBefore(today) } };
+  }
+  const days = DAYS[period]!;
+  const from = shiftDay(today, 1 - days);
+  return { from, to: today, previous: { from: shiftDay(from, -days), to: shiftDay(from, -1) } };
 }
 
-/** The points of a chart: the 24 hours of a single day, else each day. */
-const ticksOf = (period: Period, from: string) =>
-  period === 'today'
-    ? Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'))
-    : Array.from({ length: period === '7d' ? 7 : 30 }, (_, i) => shiftDay(from, i));
+const stepOf = (period: Period): Step => (period === 'today' ? 'hour' : period === '12m' ? 'month' : 'day');
+
+/** The points of a chart: the 24 hours of a day, each day, or each month. */
+function ticksOf(step: Step, { from, to }: Range): string[] {
+  if (step === 'hour') return Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'));
+  const ticks: string[] = [];
+  if (step === 'day') for (let day = from; day <= to; day = shiftDay(day, 1)) ticks.push(day);
+  else for (let month = monthStart(from); month <= to; month = monthStart(month, 1)) ticks.push(month.slice(0, 7));
+  return ticks;
+}
 
 const EVENTS = `SELECT COALESCE(SUM(pageviews), 0) AS events FROM (${rows('event')})`;
 
+/** The first day a site has figures for, stored or not. ?1 site. */
+const FIRST_DAY = `SELECT MIN(day) AS day FROM (
+  SELECT MIN(day) AS day FROM stats_daily WHERE site_id = ?1 AND dim = 'total'
+  UNION ALL SELECT MIN(day) FROM sessions WHERE site_id = ?1)`;
+
 export async function getStats(db: D1Database, site: SiteRow, period: Period, now: number): Promise<Stats> {
-  const { from, to } = resolvePeriod(period, site.timezone, now);
-  const hourly = from === to;
+  const { from, to, previous } = resolvePeriod(period, site.timezone, now);
+  const step = stepOf(period);
   const range = [site.id, from, to, site.rolled_day];
+  const before = [site.id, previous?.from, previous?.to, site.rolled_day];
 
   // One batch, one round trip to D1.
-  const [totals, series, live, events, ...breakdowns] = await db.batch<Record<string, unknown>>([
+  const [totals, series, live, events, ...rest] = await db.batch<Record<string, unknown>>([
     db.prepare(`SELECT ${SUMS} FROM (${rows('total')})`).bind(...range),
     db
       .prepare(
-        `SELECT ${hourly ? 'val' : 'day'} AS t, SUM(visitors) AS visitors, SUM(pageviews) AS pageviews
-         FROM (${rows(hourly ? 'hour' : 'total')}) GROUP BY t`,
+        `SELECT ${step === 'hour' ? 'val' : step === 'day' ? 'day' : 'substr(day, 1, 7)'} AS t,
+                SUM(visitors) AS visitors, SUM(pageviews) AS pageviews
+         FROM (${rows(step === 'hour' ? 'hour' : 'total')}) GROUP BY t`,
       )
       .bind(...range),
     db
@@ -107,10 +133,21 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
         .prepare(`SELECT val, ${SUMS} FROM (${rows(dim)}) GROUP BY val ORDER BY visitors DESC, pageviews DESC, val LIMIT ${TOP}`)
         .bind(...range),
     ),
+    ...(previous
+      ? [
+          db.prepare(FIRST_DAY).bind(site.id),
+          db.prepare(`SELECT ${SUMS} FROM (${rows('total')})`).bind(...before),
+          db.prepare(EVENTS).bind(...before),
+        ]
+      : []),
   ]);
+  const breakdowns = rest.slice(0, DIMENSIONS.length);
+  const [first, totalsBefore, eventsBefore] = rest.slice(DIMENSIONS.length).map((piece) => piece.results[0]);
+  // A period the site was not yet followed for would read as a jump from nothing.
+  const whole = previous && typeof first?.day === 'string' && first.day <= previous.from;
 
   const points = new Map((series!.results as Array<{ t: string; visitors: number; pageviews: number }>).map((p) => [p.t, p]));
-  const ticks = ticksOf(period, from);
+  const ticks = ticksOf(step, { from, to });
 
   return {
     site: { id: site.id, domain: site.domain, timezone: site.timezone },
@@ -120,6 +157,16 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
     live: (live!.results[0]?.live as number | undefined) ?? 0,
     totals: totals!.results[0] as unknown as Metrics,
     events: (events!.results[0]?.events as number | undefined) ?? 0,
+    step,
+    previous: whole
+      ? {
+          ...previous,
+          visitors: totalsBefore!.visitors as number,
+          sessions: totalsBefore!.sessions as number,
+          pageviews: totalsBefore!.pageviews as number,
+          events: eventsBefore!.events as number,
+        }
+      : null,
     series: ticks.map((t) => ({ t, visitors: points.get(t)?.visitors ?? 0, pageviews: points.get(t)?.pageviews ?? 0 })),
     breakdowns: Object.fromEntries(DIMENSIONS.map((dim, i) => [dim, breakdowns[i]!.results as unknown as Row[]])) as Stats['breakdowns'],
   };
@@ -151,7 +198,8 @@ export async function getOverview(db: D1Database, userId: number, period: Period
     .all<SiteRow>();
   if (sites.length === 0) return { period, sites: [] };
 
-  const hourly = period === 'today';
+  const step = stepOf(period);
+  const hourly = step === 'hour';
   const ranges = sites.map((site) => resolvePeriod(period, site.timezone, now));
   // One statement per site in one batch, which D1 counts as a single query.
   // shortcut: not measured beyond thirty sites; page this list if it gets slow.
@@ -166,7 +214,11 @@ export async function getOverview(db: D1Database, userId: number, period: Period
     sites: sites.map((site, i) => {
       const rowsOf = (k: string) => pieces[i]!.results.filter((row) => row.k === k);
       const days = rowsOf('total');
-      const points = new Map((hourly ? rowsOf('hour') : days).map((row) => [row.t, row.visitors]));
+      const points = new Map<string, number>();
+      for (const row of hourly ? rowsOf('hour') : days) {
+        const t = step === 'month' ? row.t.slice(0, 7) : row.t;
+        points.set(t, (points.get(t) ?? 0) + row.visitors);
+      }
       const sum = (key: 'visitors' | 'sessions' | 'pageviews') => days.reduce((total, row) => total + row[key], 0);
       return {
         site: { id: site.id, domain: site.domain, timezone: site.timezone },
@@ -175,7 +227,7 @@ export async function getOverview(db: D1Database, userId: number, period: Period
         sessions: sum('sessions'),
         pageviews: sum('pageviews'),
         events: rowsOf('event')[0]?.pageviews ?? 0,
-        series: ticksOf(period, ranges[i]!.from).map((t) => points.get(t) ?? 0),
+        series: ticksOf(step, ranges[i]!).map((t) => points.get(t) ?? 0),
       };
     }),
   };

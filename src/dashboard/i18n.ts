@@ -65,6 +65,14 @@ const en = {
   today: 'Today',
   '7d': '7 days',
   '30d': '30 days',
+  last_month: 'Last month',
+  '90d': '90 days',
+  '12m': '12 months',
+  perMonth: 'per month',
+  wasZero: '0 before',
+  vsBefore: (n: string) => `against ${n} in the period before`,
+  comparedWith: (range: string) => `compared with ${range}`,
+  noComparison: 'the history is too short to compare',
   live: (n: number) => (n === 1 ? '1 visitor right now' : `${n} visitors right now`),
 
   visitors: 'Visitors',
@@ -171,6 +179,14 @@ const fr: Strings = {
   today: "Aujourd'hui",
   '7d': '7 jours',
   '30d': '30 jours',
+  last_month: 'Mois dernier',
+  '90d': '90 jours',
+  '12m': '12 mois',
+  perMonth: 'par mois',
+  wasZero: '0 avant',
+  vsBefore: (n: string) => `contre ${n} sur la période précédente`,
+  comparedWith: (range: string) => `comparé à la période du ${range}`,
+  noComparison: "l'historique est trop court pour comparer",
   live: (n: number) => (n <= 1 ? `${n} visiteur en ce moment` : `${n} visiteurs en ce moment`),
 
   visitors: 'Visiteurs',
@@ -216,6 +232,7 @@ document.documentElement.lang = lang;
 
 const integer = new Intl.NumberFormat(lang);
 const percent = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 });
+const change = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0, signDisplay: 'exceptZero' });
 const decimal = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
 const regions = new Intl.DisplayNames([lang], { type: 'region' });
 
@@ -223,6 +240,8 @@ export const fmt = {
   int: (n: number) => integer.format(n),
   pct: (ratio: number) => percent.format(ratio),
   dec: (n: number) => decimal.format(n),
+  /** 0.12 → "+12%". */
+  change: (ratio: number) => change.format(ratio),
   duration: (seconds: number) => {
     const s = Math.round(seconds);
     return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
@@ -249,5 +268,13 @@ export const fmt = {
       weekday: long ? 'long' : undefined,
       timeZone: 'UTC',
     }),
+  /** "2026-03" → "Mar 26" / "mars 26", or "March 2026" / "mars 2026". */
+  month: (month: string, long = false) =>
+    new Date(`${month}-01T00:00:00Z`).toLocaleDateString(lang, { month: long ? 'long' : 'short', year: long ? 'numeric' : '2-digit', timeZone: 'UTC' }),
+  /** Two days with their year: "15 Jan 2026 – 13 Feb 2026". */
+  range: (from: string, to: string) =>
+    [from, to]
+      .map((day) => new Date(`${day}T00:00:00Z`).toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }))
+      .join(' – '),
   hour: (hh: string) => (lang === 'fr' ? `${Number(hh)} h` : `${hh}:00`),
 };

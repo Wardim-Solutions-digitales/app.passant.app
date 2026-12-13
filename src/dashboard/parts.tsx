@@ -4,13 +4,18 @@ import { PERIODS, type Period } from '../shared/types';
 import { t } from './i18n';
 
 const REFRESH_MS = 30_000;
+// A long period reads many stored days and hardly moves: refreshing it every
+// thirty seconds would spend the D1 rows a free plan may read in a day.
+const SLOW_REFRESH_MS = 300_000;
+const SLOW: Period[] = ['last_month', '90d', '12m'];
+export const refreshOf = (period: Period) => (SLOW.includes(period) ? SLOW_REFRESH_MS : REFRESH_MS);
 
 /**
  * Loads now, then every 30 seconds while the tab is visible. `key` names what
  * is being loaded. When the key changes, the last answer stays in `data` with
  * `stale` set, so the page dims its figures instead of emptying itself.
  */
-export function usePolled<T>(key: string, load: () => Promise<T>): { data: T | null; stale: boolean; failed: boolean } {
+export function usePolled<T>(key: string, load: () => Promise<T>, every = REFRESH_MS): { data: T | null; stale: boolean; failed: boolean } {
   const [answer, setAnswer] = useState<{ key: string; data: T } | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -24,14 +29,14 @@ export function usePolled<T>(key: string, load: () => Promise<T>): { data: T | n
         .catch(() => current && setFailed(true));
     };
     run();
-    const timer = setInterval(run, REFRESH_MS);
+    const timer = setInterval(run, every);
     document.addEventListener('visibilitychange', run);
     return () => {
       current = false;
       clearInterval(timer);
       document.removeEventListener('visibilitychange', run);
     };
-  }, [key]);
+  }, [key, every]);
 
   return { data: answer?.data ?? null, stale: answer !== null && answer.key !== key, failed };
 }
@@ -65,6 +70,8 @@ export interface Tile {
   value: string;
   /** Explains the figure, behind an information mark. */
   note?: string;
+  /** How the figure moved since the period before: "+12 %", and the sentence behind it. */
+  change?: { text: string; label: string } | null;
   /** A short line under the figure. */
   sub?: string;
   /** The tile that matters most on the page. */
@@ -80,7 +87,15 @@ export function Tiles({ tiles }: { tiles: Tile[] }) {
             {tile.label}
             {tile.note && <abbr title={tile.note} aria-label={tile.note}> ⓘ</abbr>}
           </dt>
-          <dd>{tile.value}</dd>
+          <dd>
+            {tile.value}
+            {tile.change && (
+              <small className="change" title={tile.change.label}>
+                {tile.change.text}
+                <span className="sr-only"> {tile.change.label}</span>
+              </small>
+            )}
+          </dd>
           {tile.sub && <dd className="tile-sub">{tile.sub}</dd>}
         </div>
       ))}

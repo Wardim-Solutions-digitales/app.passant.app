@@ -10,7 +10,8 @@ one D1 database. Deploy it on your own account, free plan included.
 - Interface in English and French.
 
 > **Status: phase 2 in progress.** Several sites on one owner account, with a
-> page that shows them all, and three periods (today, 7 days, 30 days). More
+> page that shows them all, and six periods from today to twelve months, each
+> compared with the one before. More
 > users and roles, filters, goals, public dashboards, CSV export, e-mail
 > reports and the hosted service come in later phases.
 
@@ -126,6 +127,14 @@ once applied.
   one-page visit lasts zero seconds.
 - Days and hours follow the site's time zone. A visit belongs to the day and
   hour it started.
+- **Periods**: today, the last 7, 30 or 90 days (today included), last month
+  (the whole calendar month before this one) and 12 months (twelve calendar
+  months, this one included, drawn month by month).
+- **Change** ("+12%"): against the period of the same length just before, or
+  for 12 months against the same days a year earlier. The period in progress
+  is compared as it stands, so early in the day it runs a little low. No
+  change is shown when the site's history does not cover the whole earlier
+  period.
 
 More in [docs/architecture.md](docs/architecture.md).
 

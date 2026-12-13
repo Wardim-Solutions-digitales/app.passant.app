@@ -7,6 +7,19 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+### Added
+
+- Three more periods: last month, 90 days and 12 months, the last one drawn
+  month by month.
+- On a site's page, each headline figure shows its change against the period
+  before, when the site's history covers that period; the dates of both
+  periods are written under the figures.
+
+### Changed
+
+- Long periods (last month, 90 days, 12 months) refresh every five minutes
+  instead of every thirty seconds, to spare the D1 rows read per day.
+
 ## [0.3.0] - 2026-12-13
 
 Import from Edgemetry, and an hourly job that holds with dozens of sites.

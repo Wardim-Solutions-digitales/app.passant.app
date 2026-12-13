@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useState } from 'react';
 
-import type { Stats } from '../shared/types';
+import type { Stats, Step } from '../shared/types';
 import { fmt, t } from './i18n';
 
 /** Round an axis maximum up to 1, 2 or 5 times a power of ten (4 at least). */
@@ -10,14 +10,15 @@ function niceMax(value: number): number {
   return [1, 2, 5, 10].map((step) => step * power).find((candidate) => candidate >= value)!;
 }
 
-/** Visitors per hour or per day. One series, so no legend. */
-export function Chart({ series, hourly }: { series: Stats['series']; hourly: boolean }) {
+/** Visitors per hour, per day or per month. One series, so no legend. */
+export function Chart({ series, step }: { series: Stats['series']; step: Step }) {
   const [active, setActive] = useState<number | null>(null);
   const [focusIndex, setFocusIndex] = useState(0);
   const max = niceMax(Math.max(...series.map((p) => p.visitors)));
-  const label = (tick: string, long = false) => (hourly ? fmt.hour(tick) : fmt.day(tick, long));
-  // Label every bar when there are few, otherwise every third or fifth.
-  const every = series.length <= 7 ? 1 : hourly ? 3 : 5;
+  const label = (tick: string, long = false) => (step === 'hour' ? fmt.hour(tick) : step === 'day' ? fmt.day(tick, long) : fmt.month(tick, long));
+  const per = { hour: t.perHour, day: t.perDay, month: t.perMonth }[step];
+  // Label every bar when there are few, otherwise leave room between labels.
+  const every = series.length <= 7 ? 1 : step === 'month' ? 2 : step === 'hour' ? 3 : series.length <= 31 ? 5 : 15;
   const point = active === null ? null : series[active];
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -32,7 +33,7 @@ export function Chart({ series, hourly }: { series: Stats['series']; hourly: boo
   return (
     <figure className="chart">
       <figcaption>
-        <h2>{t.chartTitle} <span className="muted">{hourly ? t.perHour : t.perDay}</span></h2>
+        <h2>{t.chartTitle} <span className="muted">{per}</span></h2>
         <p className="chart-readout" aria-live="polite">
           {point && (
             <>
@@ -53,7 +54,7 @@ export function Chart({ series, hourly }: { series: Stats['series']; hourly: boo
           className="bars"
           style={{ gridTemplateColumns: `repeat(${series.length}, 1fr)` }}
           role="group"
-          aria-label={`${t.chartTitle} ${hourly ? t.perHour : t.perDay}. ${t.chartHelp}`}
+          aria-label={`${t.chartTitle} ${per}. ${t.chartHelp}`}
           onKeyDown={onKeyDown}
           onMouseLeave={() => setActive(null)}
         >
