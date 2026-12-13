@@ -6,6 +6,7 @@ import { Logo } from './Logo';
 import { Overview } from './Overview';
 import { SitePage, TABS } from './SitePage';
 import { SiteSwitcher } from './SiteSwitcher';
+import { THEMES, setTheme, storedTheme } from './theme';
 
 // The page shown lives in the address (#/sites, #/site/3/pages), so the back button
 // and a bookmark work, without the server knowing about pages.
@@ -21,6 +22,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
   const hash = useSyncExternalStore(onHashChange, () => window.location.hash);
   // Kept here so the period survives a move from one page to another.
   const [period, setPeriod] = useState<Period>('today');
+  const [theme, pickTheme] = useState(storedTheme);
 
   const [, wantedId, wantedTab] = /^#\/site\/(\d+)(?:\/(\w+))?$/.exec(hash) ?? [];
   const wanted = Number(wantedId);
@@ -63,6 +65,17 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
           />
         )}
       </div>
+
+      <footer className="foot">
+        <span id="theme-label" className="muted">{t.theme}</span>
+        <div className="segmented" role="group" aria-labelledby="theme-label">
+          {THEMES.map((name) => (
+            <button key={name} type="button" aria-pressed={name === theme} onClick={() => (setTheme(name), pickTheme(name))}>
+              {t[`theme_${name}`]}
+            </button>
+          ))}
+        </div>
+      </footer>
     </>
   );
 }

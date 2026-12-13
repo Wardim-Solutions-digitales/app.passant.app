@@ -13,6 +13,10 @@ const en = {
   openSource: 'Free software, AGPL-3.0 licence',
   sourceCode: 'Source code',
   signOut: 'Sign out',
+  theme: 'Theme',
+  theme_system: 'System',
+  theme_light: 'Light',
+  theme_dark: 'Dark',
   invalidLogin: 'Wrong email or password.',
   tooManyAttempts: 'Too many attempts. Try again in 15 minutes.',
 
@@ -127,6 +131,10 @@ const fr: Strings = {
   openSource: 'Logiciel libre, licence AGPL-3.0',
   sourceCode: 'Code source',
   signOut: 'Se déconnecter',
+  theme: 'Thème',
+  theme_system: 'Système',
+  theme_light: 'Clair',
+  theme_dark: 'Sombre',
   invalidLogin: 'E-mail ou mot de passe incorrect.',
   tooManyAttempts: 'Trop de tentatives. Réessayez dans 15 minutes.',
 
