@@ -7,6 +7,13 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+### Changed
+
+- Dashboard restyled after the public site: Inter and Fraunces typefaces, an
+  ink product bar holding the account, pill buttons and period selector.
+- Breakdowns grouped into five tabbed cards instead of twelve. Events sit next
+  to the pages and stay visible when empty, with the line to paste.
+
 ## [0.1.0] - 2026-12-13
 
 First deployable version: one site, one owner account.

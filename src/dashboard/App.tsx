@@ -50,8 +50,8 @@ function AuthForm(props: {
 
   return (
     <main className="auth">
+      <p className="wordmark"><Logo size={28} /> Passant</p>
       <form onSubmit={onSubmit} className="card">
-        <Logo size={36} />
         <h1>{props.title}</h1>
         {props.intro && <p className="muted">{props.intro}</p>}
         {props.children}
@@ -77,7 +77,7 @@ function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
   return (
     <AuthForm
-      title="Passant"
+      title={t.signIn}
       submit={t.signIn}
       action={() => api.login(email, password)}
       message={(e) => (e.status === 429 ? t.tooManyAttempts : t.invalidLogin)}

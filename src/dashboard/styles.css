@@ -14,7 +14,8 @@
   --series-soft: #1b1a1714;
   --danger: #b42318;
   --live: #008a17;
-  font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  font: 15px/1.45 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -32,8 +33,20 @@
   }
 }
 
+/* Ink band, as on the public site: the same in both themes. */
+.night {
+  --surface: #211f1c;
+  --page: #171614;
+  --text: #f4f1ea;
+  --muted: #aaa598;
+  --line: #37342e;
+  --strike: #ffd60a;
+  background: var(--page);
+  color: var(--text);
+}
+
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--page); color: var(--text); }
+body { margin: 0; background: var(--page); color: var(--text); -webkit-font-smoothing: antialiased; }
 h1, h2 { margin: 0; font-size: 1.15rem; font-weight: 650; }
 h2 { font-size: 1rem; }
 p { margin: 0; }
@@ -44,15 +57,19 @@ p { margin: 0; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 0.4rem 0.8rem; }
 button:disabled { opacity: 0.6; cursor: default; }
-button.primary { background: var(--action); border-color: var(--action-line); color: var(--action-ink); font-weight: 600; padding: 0.6rem 1rem; }
+button.primary { background: var(--action); border-color: var(--action-line); color: var(--action-ink); font-weight: 600; min-height: 2.75rem; padding: 0.6rem 1.35rem; border-radius: 999px; }
+button.primary:hover:enabled { filter: brightness(1.08); }
 button.quiet { border-color: transparent; background: none; color: var(--muted); }
+button.quiet:hover { color: var(--text); }
 :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; }
 
 /* Sign-in and setup */
-.auth { min-height: 100vh; display: grid; place-items: center; padding: 1rem; }
-.auth form { width: min(100%, 24rem); display: grid; gap: 0.9rem; padding: 1.5rem; }
+.wordmark { display: inline-flex; align-items: center; gap: 0.55rem; font-weight: 700; font-size: 1.3rem; line-height: 1; letter-spacing: -0.035em; }
+.auth { min-height: 100vh; display: grid; align-content: center; justify-items: center; gap: 1.5rem; padding: 1rem; }
+.auth form { width: min(100%, 24rem); display: grid; gap: 0.9rem; padding: 1.75rem; border-radius: 18px; box-shadow: 0 1px 2px #1b1a170a, 0 12px 40px #1b1a1714; }
+.auth h1 { font: 500 1.75rem/1.1 var(--display); letter-spacing: -0.02em; }
 .field { display: grid; gap: 0.25rem; font-weight: 550; }
 .field input, .field select { width: 100%; padding: 0.55rem 0.65rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-weight: 400; }
 .field small { font-weight: 400; }
@@ -60,25 +77,29 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 .form-error:empty { display: none; }
 
 /* Dashboard */
-.page { max-width: 68rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+.appbar-inner, .page { max-width: 74rem; margin: 0 auto; padding-inline: clamp(1rem, 3vw, 1.5rem); }
+.appbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; }
+.account { display: flex; align-items: center; gap: 0.25rem; min-width: 0; font-size: 0.9rem; }
+.account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 34rem) { .account span { display: none; } }
+.page { padding-block: 1.75rem 3rem; }
 main { display: grid; gap: 1rem; }
-.top { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
-.brand { display: flex; align-items: center; gap: 0.75rem; }
-.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-.live { color: var(--muted); display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+.top { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: end; justify-content: space-between; margin-bottom: 1.25rem; }
+.top h1 { font: 500 clamp(1.75rem, 4vw, 2.25rem)/1.1 var(--display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.live { color: var(--muted); display: flex; align-items: center; gap: 0.4rem; margin-top: 0.35rem; font-size: 0.9rem; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .dot.on { background: var(--live); }
-.segmented { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
-.segmented button { border: 0; border-radius: 0; background: none; }
-.segmented button + button { border-left: 1px solid var(--line); }
-.segmented button[aria-pressed='true'] { background: var(--series-soft); font-weight: 600; }
+.segmented { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.segmented button { border: 0; border-radius: 999px; background: none; color: var(--muted); padding: 0.35rem 0.9rem; }
+.segmented button:hover { color: var(--text); }
+.segmented button[aria-pressed='true'] { background: var(--text); color: var(--surface); font-weight: 600; }
 .notice { padding: 0.75rem 1rem; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }
 
 .tiles { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem; }
 .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0.8rem 1rem; }
 .tile dt { color: var(--muted); font-size: 0.85rem; }
 .tile dt abbr { text-decoration: none; cursor: help; }
-.tile dd { margin: 0.15rem 0 0; font-size: 1.65rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tile dd { margin: 0.15rem 0 0; font-size: 1.75rem; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 
 /* Chart: one series, thin bars on a single baseline, recessive grid. */
 .chart { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; }
@@ -97,9 +118,23 @@ main { display: grid; gap: 1rem; }
 .ticks span { white-space: nowrap; text-align: center; overflow: visible; min-width: 0; }
 
 /* Breakdown tables */
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1rem; align-items: start; }
-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
-caption { text-align: left; font-weight: 650; padding-bottom: 0.4rem; }
+/* Pages and events side by side, then the three smaller cards. */
+.cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.cards > * { grid-column: span 2; }
+.cards > :nth-child(-n + 2) { grid-column: span 3; }
+@media (max-width: 60rem) {
+  .cards > * { grid-column: span 3; }
+  .cards > :first-child { grid-column: span 6; }
+}
+@media (max-width: 40rem) {
+  .cards > * { grid-column: span 6; }
+}
+.tabs { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; }
+.tabs button { padding: 0 0 0.2rem; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
+.tabs button:hover { color: var(--text); }
+.tabs button[aria-pressed='true'] { color: var(--text); font-weight: 650; border-bottom-color: var(--strike); }
+.card h2 { padding-bottom: calc(0.2rem + 2px); }
+table { width: 100%; margin-top: 0.4rem; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
 thead th { color: var(--muted); font-weight: 400; font-size: 0.8rem; text-align: right; width: 4.5rem; padding-bottom: 0.25rem; }
 thead th:first-child { width: auto; }
 tbody th { position: relative; text-align: left; font-weight: 400; padding: 0.3rem 0.5rem; }
@@ -108,6 +143,7 @@ tbody tr + tr > * { border-top: 2px solid var(--surface); }
 .share { position: absolute; inset: 1px auto 1px 0; background: var(--series-soft); border-radius: 4px; }
 .name { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty { padding: 0.5rem 0; }
+.empty code { display: block; width: fit-content; margin-top: 0.5rem; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--text); font-size: 0.85rem; }
 
 .install summary { cursor: pointer; font-weight: 650; }
 .install p { margin: 0.75rem 0 0.5rem; }

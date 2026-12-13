@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { DIMENSIONS, type Dimension, type Me, PERIODS, type Period, type Row, type Stats } from '../shared/types';
+import { type Dimension, type Me, PERIODS, type Period, type Row, type Stats } from '../shared/types';
 import { api } from './api';
 import { Chart } from './Chart';
 import { fmt, t } from './i18n';
@@ -39,33 +39,37 @@ export function Dashboard({ me, onSignOut }: { me: Me; onSignOut: () => void }) 
   const shown = stats?.period === period ? stats : null;
 
   return (
-    <div className="page">
-      <header className="top">
-        <div className="brand">
-          <Logo />
-          <div>
-            <h1>{site.domain}</h1>
-            {shown && (
-              <p className="live">
-                <span className={shown.live > 0 ? 'dot on' : 'dot'} aria-hidden="true" />
-                {t.live(shown.live)}
-              </p>
-            )}
+    <>
+      {/* Product bar: the account lives here, and so will the list of sites. */}
+      <header className="appbar night">
+        <div className="appbar-inner">
+          <span className="wordmark"><Logo size={24} /> Passant</span>
+          <div className="account">
+            <span className="muted">{me.user?.email}</span>
+            <button type="button" className="quiet" onClick={onSignOut}>{t.signOut}</button>
           </div>
-        </div>
-        <div className="actions">
-          <div className="segmented" role="group" aria-label={t.period}>
-            {PERIODS.map((p) => (
-              <button key={p} type="button" aria-pressed={p === period} onClick={() => setPeriod(p)}>
-                {t[p]}
-              </button>
-            ))}
-          </div>
-          <button type="button" className="quiet" onClick={onSignOut} title={me.user?.email}>
-            {t.signOut}
-          </button>
         </div>
       </header>
+
+      <div className="page">
+      <div className="top">
+        <div>
+          <h1>{site.domain}</h1>
+          {shown && (
+            <p className="live">
+              <span className={shown.live > 0 ? 'dot on' : 'dot'} aria-hidden="true" />
+              {t.live(shown.live)}
+            </p>
+          )}
+        </div>
+        <div className="segmented" role="group" aria-label={t.period}>
+          {PERIODS.map((p) => (
+            <button key={p} type="button" aria-pressed={p === period} onClick={() => setPeriod(p)}>
+              {t[p]}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {failed && <p role="alert" className="form-error">{t.error}</p>}
       {!shown && !failed && <p className="center">{t.loading}</p>}
@@ -76,14 +80,15 @@ export function Dashboard({ me, onSignOut }: { me: Me; onSignOut: () => void }) 
           {shown.totals.sessions === 0 && <p className="notice">{t.installWaiting}</p>}
           <Chart series={shown.series} hourly={shown.from === shown.to} />
           <div className="cards">
-            {DIMENSIONS.map((dim) => (
-              <Breakdown key={dim} dim={dim} rows={shown.breakdowns[dim]} />
+            {GROUPS.map((dims) => (
+              <Breakdown key={dims[0]} dims={dims} breakdowns={shown.breakdowns} />
             ))}
           </div>
           <Install domain={site.domain} open={shown.totals.sessions === 0} />
         </main>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -119,16 +124,38 @@ function rowLabel(dim: Dimension, val: string): string {
   return val;
 }
 
-// Dimensions most sites never use stay hidden until they have data.
-const OPTIONAL: Dimension[] = ['utm_source', 'utm_medium', 'utm_campaign', 'event'];
+// Related breakdowns share a card. Events sit next to the pages: they are what
+// the site is there for (a quote request, a call), not a detail at the bottom.
+const GROUPS: Dimension[][] = [
+  ['page', 'entry', 'exit'],
+  ['event'],
+  ['referrer', 'utm_source', 'utm_medium', 'utm_campaign'],
+  ['country'],
+  ['device', 'browser', 'os'],
+];
 
-function Breakdown({ dim, rows }: { dim: Dimension; rows: Row[] }) {
-  if (rows.length === 0 && OPTIONAL.includes(dim)) return null;
+function Breakdown({ dims, breakdowns }: { dims: Dimension[]; breakdowns: Record<Dimension, Row[]> }) {
+  // Tabs most sites never use (the UTM ones) stay hidden until they have data.
+  const tabs = dims.filter((d, index) => index === 0 || breakdowns[d].length > 0);
+  const [picked, setPicked] = useState(dims[0]!);
+  const dim = tabs.includes(picked) ? picked : tabs[0]!;
+  const rows = breakdowns[dim];
   const max = Math.max(1, ...rows.map((row) => row.visitors));
   return (
     <section className="card">
+      {tabs.length === 1 ? (
+        <h2>{t[dim]}</h2>
+      ) : (
+        <div className="tabs" role="group">
+          {tabs.map((d) => (
+            <button key={d} type="button" aria-pressed={d === dim} onClick={() => setPicked(d)}>
+              {t[d]}
+            </button>
+          ))}
+        </div>
+      )}
       <table>
-        <caption>{t[dim]}</caption>
+        <caption className="sr-only">{t[dim]}</caption>
         <thead>
           <tr>
             <th scope="col"><span className="sr-only">{t[dim]}</span></th>
@@ -149,7 +176,12 @@ function Breakdown({ dim, rows }: { dim: Dimension; rows: Row[] }) {
           ))}
         </tbody>
       </table>
-      {rows.length === 0 && <p className="muted empty">{t.noData}</p>}
+      {rows.length === 0 &&
+        (dim === 'event' ? (
+          <p className="muted empty">{t.eventsHint} <code>passant('{t.eventsExample}')</code></p>
+        ) : (
+          <p className="muted empty">{t.noData}</p>
+        ))}
     </section>
   );
 }
