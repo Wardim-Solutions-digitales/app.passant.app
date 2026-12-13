@@ -3,10 +3,14 @@ import { type FormEvent, useState } from 'react';
 import type { Period, SiteInfo, SiteSummary } from '../shared/types';
 import { ApiError, api } from './api';
 import { fmt, t } from './i18n';
+import { Icon } from './icons';
 import { Field, PageHead, Tiles, TimezoneSelect, localTimezone, refreshOf, usePolled } from './parts';
 
+/** Where the form to add a site opens, on top of this page: the bar's + leads here from anywhere. */
+export const NEW_SITE = '#/sites/new';
+
 /** Every site of the account on one page: the totals, then a card per site. */
-export function Overview(props: { period: Period; onPeriod: (period: Period) => void; canAdd: boolean; onAdded: (site: SiteInfo) => void }) {
+export function Overview(props: { period: Period; onPeriod: (period: Period) => void; canAdd: boolean; adding: boolean; onAdded: (site: SiteInfo) => void }) {
   const { period } = props;
   const { data, stale, failed } = usePolled(period, () => api.overview(period), refreshOf(period));
   const sites = data?.sites ?? [];
@@ -14,7 +18,21 @@ export function Overview(props: { period: Period; onPeriod: (period: Period) => 
 
   return (
     <>
-      <PageHead title={t.allSites} live={data ? sum('live') : null} period={period} onPeriod={props.onPeriod} />
+      <PageHead
+        title={t.allSites}
+        live={data ? sum('live') : null}
+        period={period}
+        onPeriod={props.onPeriod}
+        action={
+          props.canAdd && (
+            <a className="add-link" href={NEW_SITE}>
+              <Icon name="plus" />
+              {t.addSite}
+            </a>
+          )
+        }
+      />
+      {props.adding && <AddSite onAdded={props.onAdded} />}
       {failed && <p role="alert" className="form-error">{t.error}</p>}
       {!data && !failed && <p className="center">{t.loading}</p>}
 
@@ -35,7 +53,6 @@ export function Overview(props: { period: Period; onPeriod: (period: Period) => 
               </li>
             ))}
           </ul>
-          {props.canAdd && <AddSite onAdded={props.onAdded} />}
         </main>
       )}
     </>
@@ -98,18 +115,21 @@ function AddSite({ onAdded }: { onAdded: (site: SiteInfo) => void }) {
   };
 
   return (
-    <details className="card add-site">
-      <summary>{t.addSite}</summary>
+    <section className="card add-site">
+      <h2>{t.addSite}</h2>
       <form onSubmit={onSubmit}>
         <Field label={t.domain} hint={t.domainHint}>
-          <input type="text" inputMode="url" autoCapitalize="none" spellCheck={false} required value={domain} onChange={(e) => setDomain(e.target.value)} />
+          <input type="text" inputMode="url" autoCapitalize="none" spellCheck={false} required autoFocus value={domain} onChange={(e) => setDomain(e.target.value)} />
         </Field>
         <Field label={t.timezone} hint={t.timezoneHint}>
           <TimezoneSelect value={timezone} onChange={setTimezone} />
         </Field>
         <p role="alert" className="form-error">{error}</p>
-        <button type="submit" className="primary" disabled={busy}>{t.add}</button>
+        <p className="add-site-end">
+          <button type="submit" className="primary" disabled={busy}>{t.add}</button>
+          <a href="#/sites">{t.cancel}</a>
+        </p>
       </form>
-    </details>
+    </section>
   );
 }

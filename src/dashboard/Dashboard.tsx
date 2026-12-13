@@ -5,7 +5,7 @@ import { AccountMenu } from './AccountMenu';
 import { t } from './i18n';
 import { Icon } from './icons';
 import { Logo } from './Logo';
-import { Overview } from './Overview';
+import { NEW_SITE, Overview } from './Overview';
 import { People } from './People';
 import { SitePage, TABS } from './SitePage';
 import { SiteSwitcher } from './SiteSwitcher';
@@ -52,6 +52,12 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
               window.location.hash = !picked ? ALL : tab === TABS[0] ? pathOf(picked.id) : `${pathOf(picked.id)}/${tab}`;
             }}
           />
+          {owner && (
+            <a className="bar-add" href={NEW_SITE} title={t.addSite}>
+              <Icon name="plus" />
+              <span className="sr-only">{t.addSite}</span>
+            </a>
+          )}
           <div className="bar-end">
             <ThemeSwitch />
             <AccountMenu email={me.user!.email} role={me.user!.role} onSignOut={props.onSignOut}>
@@ -76,6 +82,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
             period={period}
             onPeriod={setPeriod}
             canAdd={owner}
+            adding={owner && hash === NEW_SITE}
             // The new site opens on its own page, where the script to paste is waiting.
             onAdded={(added) => props.onSitesChanged().then(() => void (window.location.hash = pathOf(added.id)))}
           />

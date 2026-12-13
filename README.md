@@ -50,7 +50,8 @@ The dashboard shows the exact line to paste before `</head>`:
 The site's domain must match the one you registered (`www.` is ignored). Visits
 appear in the dashboard within a minute.
 
-To follow another site, open **All sites** and choose **Add a site**: the same
+To follow another site, use the **+** in the top bar, or **Add a site** at the
+head of **All sites**: the same
 line goes on that site too, and each site keeps its own time zone. The
 overview reads every site in one D1 batch, which counts as a single query on
 the free plan; it has been tried with about fifty sites on a local instance.

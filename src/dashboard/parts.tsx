@@ -43,7 +43,7 @@ export function usePolled<T>(key: string, load: () => Promise<T>, every = REFRES
 }
 
 /** Title of a page, who is there now, and the period the figures cover. */
-export function PageHead(props: { title: string; live: number | null; period: Period; onPeriod: (period: Period) => void }) {
+export function PageHead(props: { title: string; live: number | null; period: Period; onPeriod: (period: Period) => void; action?: ReactNode }) {
   return (
     <div className="top">
       <div>
@@ -55,12 +55,15 @@ export function PageHead(props: { title: string; live: number | null; period: Pe
           </p>
         )}
       </div>
-      <div className="segmented" role="group" aria-label={t.period}>
-        {PERIODS.map((p) => (
-          <button key={p} type="button" aria-pressed={p === props.period} onClick={() => props.onPeriod(p)}>
-            {t[p]}
-          </button>
-        ))}
+      <div className="top-end">
+        {props.action}
+        <div className="segmented" role="group" aria-label={t.period}>
+          {PERIODS.map((p) => (
+            <button key={p} type="button" aria-pressed={p === props.period} onClick={() => props.onPeriod(p)}>
+              {t[p]}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -32,6 +32,8 @@ files in `migrations/` and are applied by `npm run deploy`.
   applies the migration.
 - The top bar stays in place while the page scrolls, and the account (address,
   role, access page, sign out) sits behind one button.
+- Adding a site is no longer at the bottom of the list of sites: a **+** in
+  the top bar and a button at the head of All sites open the form.
 
 ### Fixed
 

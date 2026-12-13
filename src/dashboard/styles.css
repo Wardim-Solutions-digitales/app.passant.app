@@ -64,6 +64,8 @@
 }
 
 * { box-sizing: border-box; }
+/* What is scrolled to must clear the bar that stays on top. */
+html { scroll-padding-top: 4.5rem; }
 body { margin: 0; background: var(--page); color: var(--text); -webkit-font-smoothing: antialiased; }
 h1, h2 { margin: 0; font-size: 1.15rem; font-weight: 650; }
 h2 { font-size: 1rem; }
@@ -118,7 +120,7 @@ a.wordmark { text-decoration: none; }
 .crumb:hover, .crumb[aria-current] { color: var(--text); }
 .crumb-sep { color: var(--line); margin-inline: -0.4rem; }
 /* Site switcher: a field to type in, then the sites; made for a long list. */
-.switch { position: relative; flex: 0 1 auto; min-width: 0; margin-right: auto; }
+.switch { position: relative; flex: 0 1 auto; min-width: 0; }
 .switcher { display: flex; align-items: center; gap: 0.6rem; max-width: 100%; min-height: 2rem; padding: 0.25rem 0.5rem 0.25rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 0.9rem; }
 .switcher:hover, .switcher[aria-expanded='true'] { border-color: var(--muted); }
 .switcher-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -132,8 +134,11 @@ a.wordmark { text-decoration: none; }
 .switch-panel li.all[aria-selected='true'] { color: var(--text); }
 .switch-panel .here { color: var(--strike); }
 .switch-panel p { padding: 0.6rem 0.7rem 0.3rem; }
+/* Next to the sites it adds to; on a phone the same link heads the page of all sites. */
+.bar-add { display: grid; flex: none; place-items: center; width: 2rem; height: 2rem; margin-left: -0.4rem; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--muted); transition: color 0.15s, border-color 0.15s; }
+.bar-add:hover { border-color: var(--muted); color: var(--text); }
 /* End of the bar: two controls of the same height, the theme and the account. */
-.bar-end { display: flex; flex: none; align-items: center; gap: 0.75rem; }
+.bar-end { display: flex; flex: none; align-items: center; gap: 0.75rem; margin-left: auto; }
 .theme-switch { display: flex; gap: 1px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
 .theme-switch button { display: grid; place-items: center; width: 1.875rem; height: 1.625rem; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); transition: color 0.15s, background-color 0.15s; }
 .theme-switch button:hover { color: var(--text); }
@@ -150,18 +155,21 @@ a.wordmark { text-decoration: none; }
 .menu-panel a:hover, .menu-panel button:hover, .menu-panel a[aria-current] { background: var(--line); }
 .menu-panel :focus-visible { outline-offset: -2px; }
 .menu-panel svg { flex: none; color: var(--muted); }
-@media (prefers-reduced-motion: reduce) { .switch-panel, .menu-panel { animation: none; } .theme-switch button, .avatar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .switch-panel, .menu-panel, .add-site { animation: none; } .theme-switch button, .avatar, .bar-add, .add-link { transition: none; } }
 /* Narrow screens: the mark alone, so the site list keeps its room. */
 @media (max-width: 34rem) {
   .appbar-inner, .bar-end { gap: 0.6rem; }
   .appbar .wordmark { gap: 0; font-size: 0; }
-  .crumb, .crumb-sep, .switcher kbd { display: none; }
+  .crumb, .crumb-sep, .switcher kbd, .bar-add { display: none; }
   .switch { position: static; }
   .switch-panel { top: 3.75rem; left: 1rem; right: 1rem; width: auto; }
 }
 .page { padding-block: 1.75rem 3rem; }
 main { display: grid; gap: 1rem; }
 .top { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: end; justify-content: space-between; margin-bottom: 1.25rem; }
+.top-end { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; min-width: 0; }
+.add-link { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 1rem 0.45rem 0.75rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-weight: 600; text-decoration: none; white-space: nowrap; transition: border-color 0.15s; }
+.add-link:hover { border-color: var(--text); }
 .top h1 { font: 500 clamp(1.75rem, 4vw, 2.25rem)/1.1 var(--display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .live { color: var(--muted); display: flex; align-items: center; gap: 0.4rem; margin-top: 0.35rem; font-size: 0.9rem; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
@@ -248,9 +256,9 @@ main { display: grid; gap: 1rem; }
 .invite .primary { justify-self: start; }
 .invite-link { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .invite-link p { margin: 0 0 0.6rem; }
-.add-site summary { cursor: pointer; font-weight: 650; }
+.add-site { margin-bottom: 1.25rem; animation: panel-in 0.14s ease-out both; }
+.add-site-end { display: flex; align-items: center; gap: 1.25rem; }
 .add-site form { display: grid; gap: 0.9rem; max-width: 24rem; margin-top: 1rem; }
-.add-site .primary { justify-self: start; }
 @media (prefers-reduced-motion: reduce) { .site { transition: none; } }
 
 /* Chart: one series, thin bars on a single baseline, recessive grid. */
