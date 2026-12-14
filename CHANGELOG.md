@@ -7,6 +7,22 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-14
+
+All sites can be sorted and searched. No database change.
+
+### Added
+
+- All sites can be sorted by name, visitors, visits, pageviews or events, in
+  either direction, and searched by name. The order chosen is kept in the
+  browser.
+- Each site card shows its pageviews too.
+
+### Changed
+
+- A site's address holds its domain (`#/site/example.com`) instead of its
+  number. Links with the number still work.
+
 ## [0.4.1] - 2026-12-14
 
 A way back in after a forgotten password, a public link per site, CSV export,
@@ -161,7 +177,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.2.0...v0.3.0
