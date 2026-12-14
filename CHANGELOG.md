@@ -7,6 +7,23 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
+A read-only API for other tools, with keys. Database change: `npm run deploy`
+applies migration `0004_api_keys.sql`.
+
+### Added
+
+- A read-only API for other tools, such as a client portal: the sites, one
+  row per closed day, and the tables over any range of days.
+- API keys, made and deleted by owners in Access. A key is shown once and
+  only its hash is stored; the list says when each was last used.
+
+### Changed
+
+- The database gains a table (`api_keys`). `npm run deploy` applies the
+  migration.
+
 ### Changed
 
 - Visit rows (the `sessions` table, which holds the daily visitor id) are
@@ -183,7 +200,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.3.0...v0.4.0
