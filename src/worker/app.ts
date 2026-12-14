@@ -4,6 +4,7 @@ import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
 
 import { DIMENSIONS, type Me, PERIODS, type Period, type Role, type SiteInfo } from '../shared/types';
+import { apiBreakdowns, apiDays, apiSites, createKey, deleteKey, listKeys } from './api';
 import { MAY_READ, acceptInvite, acceptReset, cancelInvite, createInvite, createReset, listPeople, owner, readInvite, readReset, removePerson, updatePerson } from './access';
 import { type AppEnv, DOMAIN, changePassword, currentUser, login, setup, signOut, text } from './auth';
 import { collect, normalizeDomain } from './ingest';
@@ -144,5 +145,14 @@ app.post('/api/invites/accept', acceptInvite);
 // The same two calls for a password reset link.
 app.post('/api/reset/open', readReset);
 app.post('/api/reset', acceptReset);
+
+// Keys for the read API: made and deleted by owners only (api.ts checks it).
+app.get('/api/keys', listKeys);
+app.post('/api/keys', createKey);
+app.delete('/api/keys/:id', deleteKey);
+// The read API, for another tool holding a key: no cookie, nothing written.
+app.get('/api/v1/sites', apiSites);
+app.get('/api/v1/sites/:domain/days', apiDays);
+app.get('/api/v1/sites/:domain/breakdowns', apiBreakdowns);
 
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));

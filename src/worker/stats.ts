@@ -204,6 +204,67 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
   };
 }
 
+export interface Day extends Metrics {
+  day: string;
+  events: number;
+}
+
+/** The first day a site has figures for, visits or imported sums; null if none. */
+const firstOf = (row: Record<string, unknown>) =>
+  ([row.visit, row.stored].filter((day) => typeof day === 'string') as string[]).sort()[0] ?? null;
+
+/**
+ * A site's closed days in a range, one row each. A day without visits is a
+ * row of zeros, but only from the site's first day: before it, nothing was
+ * measured, and a zero would read as an empty day.
+ */
+export async function getDays(db: D1Database, site: SiteRow, range: Range, now: number): Promise<{ firstDay: string | null; days: Day[] }> {
+  const bound = [site.id, range.from, range.to, site.rolled_day];
+  const [first, totals, events] = await db.batch<Record<string, unknown>>([
+    db.prepare(FIRST_DAYS).bind(site.id),
+    db.prepare(`SELECT day, ${SUMS} FROM (${storedOrLive('total')}) GROUP BY day`).bind(...bound),
+    db.prepare(`SELECT day, COALESCE(SUM(pageviews), 0) AS events FROM (${storedOrLive('event')}) GROUP BY day`).bind(...bound),
+  ]);
+  const firstDay = firstOf(first!.results[0]!);
+  const byDay = new Map(totals!.results.map((row) => [row.day as string, row as unknown as Metrics]));
+  const eventsByDay = new Map(events!.results.map((row) => [row.day as string, row.events as number]));
+  const yesterday = shiftDay(localParts(site.timezone, now).day, -1);
+  const days: Day[] = [];
+  if (firstDay === null) return { firstDay, days };
+  const last = range.to < yesterday ? range.to : yesterday;
+  for (let day = range.from > firstDay ? range.from : firstDay; day <= last; day = shiftDay(day, 1)) {
+    const m = byDay.get(day);
+    days.push({
+      day,
+      visitors: m?.visitors ?? 0,
+      sessions: m?.sessions ?? 0,
+      pageviews: m?.pageviews ?? 0,
+      bounces: m?.bounces ?? 0,
+      duration: m?.duration ?? 0,
+      events: eventsByDay.get(day) ?? 0,
+    });
+  }
+  return { firstDay, days };
+}
+
+/** A site's totals and tables over any range of days: the dashboard's figures, without a period. */
+export async function getBreakdowns(db: D1Database, site: SiteRow, range: Range) {
+  const bound = [site.id, range.from, range.to, site.rolled_day];
+  const [totals, events, ...tables] = await db.batch<Record<string, unknown>>([
+    db.prepare(`SELECT ${SUMS} FROM (${storedOrLive('total')})`).bind(...bound),
+    db.prepare(EVENTS).bind(...bound),
+    ...DIMENSIONS.map((dim) =>
+      db.prepare(`SELECT val, ${SUMS} FROM (${storedOrLive(dim)}) GROUP BY val ORDER BY visitors DESC, pageviews DESC, val LIMIT ${TOP}`).bind(...bound),
+    ),
+  ]);
+  return {
+    ...range,
+    totals: totals!.results[0] as unknown as Metrics,
+    events: (events!.results[0]?.events as number | undefined) ?? 0,
+    breakdowns: Object.fromEntries(DIMENSIONS.map((dim, i) => [dim, tables[i]!.results as unknown as Row[]])) as Stats['breakdowns'],
+  };
+}
+
 /**
  * Everything about one site in a single statement, one row per piece: its
  * days (`total`), its hours when the period is one day, its events and who is

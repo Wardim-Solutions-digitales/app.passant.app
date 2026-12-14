@@ -127,6 +127,17 @@ export interface Stats extends Range {
   breakdowns: Record<Dimension, Row[]>;
 }
 
+/** A key of the read API, as its owners see it: never the key itself. */
+export interface ApiKey {
+  id: number;
+  name: string;
+  /** The last four characters of the key. */
+  hint: string;
+  createdAt: number;
+  /** The last UTC day it was used (YYYY-MM-DD). */
+  usedDay: string | null;
+}
+
 /** One site on the page that shows them all. */
 export interface SiteSummary {
   site: SiteInfo;

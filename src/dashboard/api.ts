@@ -1,5 +1,5 @@
 import { stretchPassword } from '../shared/password';
-import type { Filters, Me, Overview, People, Period, Role, SetupInput, SiteInfo, SiteInput, Stats } from '../shared/types';
+import type { ApiKey, Filters, Me, Overview, People, Period, Role, SetupInput, SiteInfo, SiteInput, Stats } from '../shared/types';
 
 export class ApiError extends Error {
   constructor(
@@ -41,6 +41,9 @@ export const api = {
   sharedSite: (token: string) => request<{ site: SiteInfo }>('/api/share/site', { token }),
   sharedStats: (token: string, period: Period, filters: Filters) => request<Stats>('/api/share/stats', { token, period, filters }),
   people: () => request<People>('/api/people'),
+  keys: () => request<{ keys: ApiKey[] }>('/api/keys'),
+  createKey: (name: string) => request<{ key: string }>('/api/keys', { name }),
+  deleteKey: (id: number) => request<{ ok: true }>(`/api/keys/${id}`, undefined, 'DELETE'),
   invite: (input: { email: string; role: Role; sites: number[] }) => request<{ token: string }>('/api/invites', input),
   cancelInvite: (email: string) => request<{ ok: true }>('/api/invites', { email }, 'DELETE'),
   updatePerson: (id: number, sites: number[]) => request<{ ok: true }>(`/api/people/${id}`, { sites }, 'PUT'),

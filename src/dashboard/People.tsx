@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from 'react';
 
-import type { People as PeopleData, Person, Role, SiteInfo } from '../shared/types';
+import type { ApiKey, People as PeopleData, Person, Role, SiteInfo } from '../shared/types';
 import { ApiError, api } from './api';
 import { fmt, t } from './i18n';
 import { Field, Snippet } from './parts';
@@ -79,6 +79,7 @@ export function People({ sites, me }: { sites: SiteInfo[]; me: string }) {
           )}
 
           <InviteForm sites={sites} onCreated={load} />
+          <ApiKeys />
         </>
       )}
     </main>
@@ -188,6 +189,73 @@ function InviteForm({ sites, onCreated }: { sites: SiteInfo[]; onCreated: () => 
         <div className="invite-link" role="status">
           <p>{t.inviteLinkNote}</p>
           <Snippet code={link} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Keys another tool reads every site with. A new key is shown once; the list shows its last characters only. */
+function ApiKeys() {
+  const [keys, setKeys] = useState<ApiKey[] | null>(null);
+  const [name, setName] = useState('');
+  const [made, setMade] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = () =>
+    api
+      .keys()
+      .then((answer) => setKeys(answer.keys))
+      .catch(() => setError(t.error));
+  useEffect(() => void load(), []);
+  const day = (value: string) => fmt.date(Date.parse(`${value}T00:00:00Z`) / 1000);
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setMade('');
+    api
+      .createKey(name)
+      .then(({ key }) => (setMade(key), setName(''), load()))
+      .catch((e: unknown) => setError((e instanceof ApiError && (t as unknown as Record<string, string>)[`invalid_${e.code}`]) || t.error))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <section className="card">
+      <h2>{t.apiKeys}</h2>
+      <p className="muted">{t.apiKeysIntro}</p>
+      {keys && keys.length > 0 && (
+        <ul className="people-list">
+          {keys.map((key) => (
+            <li key={key.id}>
+              <div>
+                <strong>{key.name}</strong>
+                <p className="muted">{t.apiKeyMeta(key.hint, fmt.date(key.createdAt), key.usedDay && day(key.usedDay))}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => window.confirm(t.deleteApiKeyConfirm(key.name)) && api.deleteKey(key.id).then(load, () => setError(t.error))}
+              >
+                {t.remove}<span className="sr-only"> : {key.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="invite" onSubmit={onSubmit}>
+        <Field label={t.apiKeyName} hint={t.apiKeyNameHint}>
+          <input type="text" autoComplete="off" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <p role="alert" className="form-error">{error}</p>
+        <button type="submit" className="primary" disabled={busy}>{t.createApiKey}</button>
+      </form>
+      {made && (
+        <div className="invite-link" role="status">
+          <p>{t.apiKeyNote}</p>
+          <Snippet code={made} />
         </div>
       )}
     </section>
