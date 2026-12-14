@@ -5,7 +5,7 @@ import { createExecutionContext, createScheduledController, waitOnExecutionConte
 
 import { runCron } from '../src/worker/cron';
 import worker from '../src/worker/index';
-import { getStats, rollup } from '../src/worker/stats';
+import { getStats, pruneSessions, rollup } from '../src/worker/stats';
 import { CHROME, IPHONE, OWNER, type Site, call, hit, metered, seedSite, sessionsOf, setup } from './helpers';
 
 const at = (iso: string) => Date.parse(iso) / 1000;
@@ -149,6 +149,20 @@ describe('daily rollup', () => {
     expect(await row('hour', '2026-03-10', '10')).toEqual({ visitors: 1, sessions: 1, pageviews: 2, bounces: 0, duration: 360 });
     expect(await row('page', '2026-03-10', '/')).toMatchObject({ visitors: 2, pageviews: 2 });
     expect(await row('total', '2026-03-11', '')).toMatchObject({ visitors: 1, pageviews: 2 });
+  });
+
+  it('deletes visits older than 13 months once folded, keeping the totals', async () => {
+    const site = await seedSite();
+    await traffic(site);
+    // 13 months later, but not yet folded: nothing goes.
+    await pruneSessions(env.DB, at('2027-04-12T08:00:00Z'));
+    expect(await sessionsOf(site)).toHaveLength(4);
+    await rollup(env.DB, at('2026-03-12T08:00:00Z'));
+    const folded = await env.DB.prepare('SELECT COUNT(*) AS n FROM stats_daily WHERE site_id = ?').bind(site.id).first<{ n: number }>();
+    // One day short of 13 months: 10 March goes, 11 March stays.
+    await pruneSessions(env.DB, at('2027-04-11T08:00:00Z'));
+    expect((await sessionsOf(site)).map((s) => s.day)).toEqual(['2026-03-11']);
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM stats_daily WHERE site_id = ?').bind(site.id).first<{ n: number }>()).toEqual(folded);
   });
 
   it('never folds today', async () => {

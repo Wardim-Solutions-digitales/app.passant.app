@@ -1,6 +1,6 @@
 import { pruneInvites } from './access';
 import { pruneLoginFailures } from './auth';
-import { rollup } from './stats';
+import { pruneSessions, rollup } from './stats';
 import { shiftDay, utcDay } from './time';
 import { pruneSalts } from './visitor';
 
@@ -14,4 +14,5 @@ export async function runCron(env: Env, nowMs: number): Promise<void> {
   await pruneLoginFailures(env.DB, now);
   await pruneInvites(env.DB, now);
   await rollup(env.DB, now);
+  await pruneSessions(env.DB, now);
 }

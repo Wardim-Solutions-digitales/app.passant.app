@@ -270,6 +270,25 @@ export async function getOverview(db: D1Database, userId: number, period: Period
 // an instance follows more than forty sites.
 const MAX_FOLDS = 40;
 
+/** How long visit rows are kept, in months. Daily totals (no visitor id) stay. */
+export const SESSION_RETENTION_MONTHS = 13;
+
+/**
+ * Deletes visit rows older than SESSION_RETENTION_MONTHS, but only days already
+ * folded into stats_daily, so the totals never change.
+ */
+export async function pruneSessions(db: D1Database, now: number): Promise<void> {
+  const cutoff = new Date(now * 1000);
+  cutoff.setUTCMonth(cutoff.getUTCMonth() - SESSION_RETENTION_MONTHS);
+  await db
+    .prepare(
+      `DELETE FROM sessions WHERE day < ?1
+         AND day <= (SELECT rolled_day FROM sites WHERE sites.id = sessions.site_id)`,
+    )
+    .bind(cutoff.toISOString().slice(0, 10))
+    .run();
+}
+
 /**
  * Fold finished local days into stats_daily, oldest first, for every site.
  *
