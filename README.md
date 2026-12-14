@@ -55,6 +55,10 @@ head of **All sites**: the same
 line goes on that site too, and each site keeps its own time zone. The
 overview reads every site in one D1 batch, which counts as a single query on
 the free plan; it has been tried with about fifty sites on a local instance.
+**All sites** can be sorted by name or by any of its figures, and searched by
+name; the order chosen is kept in your browser. A site's page has its domain in
+the address (`#/site/example.com`), so it can be bookmarked; links with the
+site's number, made before 0.4.2, still work.
 
 Custom events:
 
