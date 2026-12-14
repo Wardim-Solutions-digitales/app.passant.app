@@ -7,6 +7,37 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-14
+
+A way back in after a forgotten password, a public link per site, CSV export,
+and sites that can be changed or deleted. Database change: `npm run deploy`
+applies migration `0003_share.sql`.
+
+### Added
+
+- A public link per site, made in its Settings: anyone who has it reads that
+  site's figures without an account. It can be replaced or cut at any time.
+- Export CSV, next to the periods: the figures on screen, filters included.
+  Values that a spreadsheet would run as a formula are escaped.
+- An owner can change a site's time zone, and delete a site with everything
+  counted for it.
+
+- Everyone can change their own password from the account menu. Their other
+  sessions end; a wrong current password counts as a failed sign-in.
+- An owner can make a password reset link for someone else on the Access page.
+  It works once, for 24 hours, and signs that account out everywhere.
+- `npm run reset-link` prints such a link for any account, the owner's
+  included, to whoever holds the Cloudflare account of the instance.
+- The sign-in page says what to do after forgetting a password.
+- README: "Updating" and "Forgotten password" sections.
+
+### Changed
+
+- Viewers no longer see a site's Settings section: it only held what an owner
+  needs.
+- The database gains a column (`sites.share_token`). `npm run deploy` applies
+  the migration.
+
 ## [0.4.0] - 2026-12-13
 
 Filters, viewers invited by link, longer periods and a new top bar.
@@ -130,7 +161,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.1.0...v0.2.0
