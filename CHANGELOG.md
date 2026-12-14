@@ -7,6 +7,14 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-14
+
+### Added
+
+- `GET /api/v1/days` gives the closed days of every site in one call.
+- Each day of the read API carries `byEvent`: every event name of the day
+  with how many times it was sent and by how many visitors.
+
 ## [0.5.0] - 2026-12-14
 
 A read-only API for other tools, with keys. Database change: `npm run deploy`
@@ -197,7 +205,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.0...v0.4.1
