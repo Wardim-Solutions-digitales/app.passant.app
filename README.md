@@ -180,6 +180,29 @@ that site's figures to anyone who has it: no account, nothing to change, no
 settings. Send it to a client who only wants to look. **Replace the link** or
 **Cut the link** stops the old one at once.
 
+## Reading the figures from another tool
+
+A client portal or a report generator can read the figures through a small
+read-only API. In **Access**, an owner creates an **API key**: it is shown once,
+reads every site of the instance, and changes nothing. Delete it there to cut
+the tool off at once; the list shows the day each key was last used.
+
+```bash
+curl -H "Authorization: Bearer $PASSANT_KEY" https://YOUR-PASSANT-HOST/api/v1/sites
+curl -H "Authorization: Bearer $PASSANT_KEY" "https://YOUR-PASSANT-HOST/api/v1/sites/example.com/days?from=2026-11-01&to=2026-11-30"
+curl -H "Authorization: Bearer $PASSANT_KEY" "https://YOUR-PASSANT-HOST/api/v1/sites/example.com/breakdowns?from=2026-11-01&to=2026-11-30"
+```
+
+| Call | Answer |
+|---|---|
+| `GET /api/v1/sites` | Each site: `domain`, `timezone`, and `firstDay`, the first day it has figures for (or `null`). |
+| `GET /api/v1/sites/<domain>/days` | One row per closed day: `visitors`, `sessions`, `pageviews`, `bounces`, `duration` (seconds, all visits together) and `events`. Days run from `firstDay` on, with zeros for a day without visits; the day in progress is never given. |
+| `GET /api/v1/sites/<domain>/breakdowns` | The totals, the events and the first 100 rows of each table (`page`, `entry`, `exit`, `referrer`, `utm_*`, `country`, `browser`, `os`, `device`, `event`) over the days asked. |
+
+Days are the site's own, `YYYY-MM-DD`, `from` and `to` included, 400 days at
+most. A wrong key answers `401`, a site of another organisation or an unknown
+one `404`, a bad range `400`.
+
 ## Forgotten password
 
 Everyone changes their own password under **Password**, in the round button at

@@ -118,6 +118,12 @@ owner can find the link again; it opens the figures of that one site and
 nothing else, through two calls that carry it in the body. Those calls need no
 session, so they pass the same per-address rate limit as collection.
 
+The read API (`/api/v1/...`) takes a key in the `Authorization` header
+instead of a session. A key is 32 random bytes; only its SHA-256 is stored,
+with its last four characters to tell keys apart. It reads every site of the
+organisation that made it, through the same queries as the dashboard, and
+writes nothing but the day it was last used, at most once a day.
+
 A forgotten password is handled with a reset link, which an owner makes for
 someone else or `npm run reset-link` makes from the command line. It needs no
 table: the token is the user id, an expiry (24 hours) and an HMAC of both and of
