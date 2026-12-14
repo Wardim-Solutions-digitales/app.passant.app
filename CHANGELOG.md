@@ -7,6 +7,12 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+### Changed
+
+- Visit rows (the `sessions` table, which holds the daily visitor id) are
+  deleted after 13 months by the hourly task, once their day is folded into
+  the daily totals. Daily totals are kept. No database change.
+
 ## [0.4.2] - 2026-12-14
 
 All sites can be sorted and searched. No database change.
