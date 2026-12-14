@@ -12,7 +12,8 @@ import type { Context } from 'hono';
 import { owner } from './access';
 import { type AppEnv, text } from './auth';
 import { normalizeDomain } from './ingest';
-import { type SiteRow, getBreakdowns, getDays } from './stats';
+import type { Range } from '../shared/types';
+import { type SiteRow, getBreakdowns, getDays, getDaysOfSites } from './stats';
 import { shiftDay, utcDay } from './time';
 import { hex } from './visitor';
 
@@ -84,31 +85,54 @@ const isDay = (value: string | undefined): value is string =>
   value !== undefined && DAY.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 
 /** The key's site named in the address, and the days asked for; or the answer to send instead. */
-async function siteAndRange(c: AppContext): Promise<{ site: SiteRow; from: string; to: string } | Response> {
-  const org = await keyOrg(c);
-  if (org instanceof Response) return org;
+/** The days asked for: real days, in order, 400 at most. */
+function rangeOf(c: AppContext): Range | Response {
   const from = c.req.query('from');
   const to = c.req.query('to');
   if (!isDay(from) || !isDay(to) || from > to || shiftDay(from, MAX_DAYS - 1) < to) return c.json({ error: 'range' }, 400);
+  return { from, to };
+}
+
+async function siteAndRange(c: AppContext): Promise<{ site: SiteRow; from: string; to: string } | Response> {
+  const org = await keyOrg(c);
+  if (org instanceof Response) return org;
+  const range = rangeOf(c);
+  if (range instanceof Response) return range;
   const site = await c.env.DB.prepare('SELECT id, domain, timezone, rolled_day FROM sites WHERE domain = ? AND org_id = ?')
     .bind(normalizeDomain(c.req.param('domain') ?? ''), org)
     .first<SiteRow>();
   if (!site) return c.json({ error: 'not_found' }, 404);
-  return { site, from, to };
+  return { site, ...range };
+}
+
+/** The sites of an organisation, in domain order, with the first day each has figures for. */
+async function orgSites(db: D1Database, org: number) {
+  const { results } = await db
+    .prepare(
+      `SELECT id, domain, timezone, rolled_day,
+              MIN(COALESCE((SELECT MIN(day) FROM sessions WHERE site_id = s.id), '9999'),
+                  COALESCE((SELECT MIN(day) FROM stats_daily WHERE site_id = s.id AND dim = 'total'), '9999')) AS firstDay
+       FROM sites s WHERE org_id = ? ORDER BY domain`,
+    )
+    .bind(org)
+    .all<SiteRow & { firstDay: string }>();
+  return results.map((s) => ({ ...s, firstDay: s.firstDay === '9999' ? null : s.firstDay }));
 }
 
 export async function apiSites(c: AppContext): Promise<Response> {
   const org = await keyOrg(c);
   if (org instanceof Response) return org;
-  const { results } = await c.env.DB.prepare(
-    `SELECT domain, timezone,
-            MIN(COALESCE((SELECT MIN(day) FROM sessions WHERE site_id = s.id), '9999'),
-                COALESCE((SELECT MIN(day) FROM stats_daily WHERE site_id = s.id AND dim = 'total'), '9999')) AS firstDay
-     FROM sites s WHERE org_id = ? ORDER BY domain`,
-  )
-    .bind(org)
-    .all<{ domain: string; timezone: string; firstDay: string }>();
-  return c.json({ sites: results.map((s) => ({ ...s, firstDay: s.firstDay === '9999' ? null : s.firstDay })) });
+  const sites = await orgSites(c.env.DB, org);
+  return c.json({ sites: sites.map(({ domain, timezone, firstDay }) => ({ domain, timezone, firstDay })) });
+}
+
+/** The closed days of every site of the organisation, for a tool that reads them all each day. */
+export async function apiAllDays(c: AppContext): Promise<Response> {
+  const org = await keyOrg(c);
+  if (org instanceof Response) return org;
+  const range = rangeOf(c);
+  if (range instanceof Response) return range;
+  return c.json({ ...range, sites: await getDaysOfSites(c.env.DB, await orgSites(c.env.DB, org), range, nowSeconds()) });
 }
 
 export async function apiDays(c: AppContext): Promise<Response> {

@@ -196,7 +196,8 @@ curl -H "Authorization: Bearer $PASSANT_KEY" "https://YOUR-PASSANT-HOST/api/v1/s
 | Call | Answer |
 |---|---|
 | `GET /api/v1/sites` | Each site: `domain`, `timezone`, and `firstDay`, the first day it has figures for (or `null`). |
-| `GET /api/v1/sites/<domain>/days` | One row per closed day: `visitors`, `sessions`, `pageviews`, `bounces`, `duration` (seconds, all visits together) and `events`. Days run from `firstDay` on, with zeros for a day without visits; the day in progress is never given. |
+| `GET /api/v1/sites/<domain>/days` | One row per closed day: `visitors`, `sessions`, `pageviews`, `bounces`, `duration` (seconds, all visits together), `events`, and `byEvent`, each event name with its `count` and `visitors`. Days run from `firstDay` on, with zeros for a day without visits; the day in progress is never given. |
+| `GET /api/v1/days` | The same days for every site at once, under `sites`, each with its `domain`, `timezone` and `firstDay`: one call for a tool that reads them all each morning. |
 | `GET /api/v1/sites/<domain>/breakdowns` | The totals, the events and the first 100 rows of each table (`page`, `entry`, `exit`, `referrer`, `utm_*`, `country`, `browser`, `os`, `device`, `event`) over the days asked. |
 
 Days are the site's own, `YYYY-MM-DD`, `from` and `to` included, 400 days at

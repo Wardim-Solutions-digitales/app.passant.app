@@ -207,33 +207,34 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
 export interface Day extends Metrics {
   day: string;
   events: number;
+  /** Each custom event of the day: how many times it was sent, and by how many visitors. */
+  byEvent: Record<string, { count: number; visitors: number }>;
 }
 
 /** The first day a site has figures for, visits or imported sums; null if none. */
 const firstOf = (row: Record<string, unknown>) =>
   ([row.visit, row.stored].filter((day) => typeof day === 'string') as string[]).sort()[0] ?? null;
 
+/** A site's rows per day in one statement: the total (name '') and one row per event name. */
+const DAY_ROWS = `SELECT '' AS name, day, ${SUMS} FROM (${storedOrLive('total')}) GROUP BY day
+  UNION ALL SELECT val, day, ${SUMS} FROM (${storedOrLive('event')}) GROUP BY day, val`;
+
 /**
  * A site's closed days in a range, one row each. A day without visits is a
  * row of zeros, but only from the site's first day: before it, nothing was
  * measured, and a zero would read as an empty day.
  */
-export async function getDays(db: D1Database, site: SiteRow, range: Range, now: number): Promise<{ firstDay: string | null; days: Day[] }> {
-  const bound = [site.id, range.from, range.to, site.rolled_day];
-  const [first, totals, events] = await db.batch<Record<string, unknown>>([
-    db.prepare(FIRST_DAYS).bind(site.id),
-    db.prepare(`SELECT day, ${SUMS} FROM (${storedOrLive('total')}) GROUP BY day`).bind(...bound),
-    db.prepare(`SELECT day, COALESCE(SUM(pageviews), 0) AS events FROM (${storedOrLive('event')}) GROUP BY day`).bind(...bound),
-  ]);
-  const firstDay = firstOf(first!.results[0]!);
-  const byDay = new Map(totals!.results.map((row) => [row.day as string, row as unknown as Metrics]));
-  const eventsByDay = new Map(events!.results.map((row) => [row.day as string, row.events as number]));
+function toDays(site: SiteRow, firstDay: string | null, rows: Record<string, unknown>[], range: Range, now: number): Day[] {
+  if (firstDay === null) return [];
+  const byDay = new Map<string, Record<string, unknown>[]>();
+  for (const row of rows) byDay.set(row.day as string, [...(byDay.get(row.day as string) ?? []), row]);
   const yesterday = shiftDay(localParts(site.timezone, now).day, -1);
-  const days: Day[] = [];
-  if (firstDay === null) return { firstDay, days };
   const last = range.to < yesterday ? range.to : yesterday;
+  const days: Day[] = [];
   for (let day = range.from > firstDay ? range.from : firstDay; day <= last; day = shiftDay(day, 1)) {
-    const m = byDay.get(day);
+    const named = byDay.get(day) ?? [];
+    const m = named.find((row) => row.name === '') as unknown as Metrics | undefined;
+    const events = named.filter((row) => row.name !== '');
     days.push({
       day,
       visitors: m?.visitors ?? 0,
@@ -241,10 +242,28 @@ export async function getDays(db: D1Database, site: SiteRow, range: Range, now: 
       pageviews: m?.pageviews ?? 0,
       bounces: m?.bounces ?? 0,
       duration: m?.duration ?? 0,
-      events: eventsByDay.get(day) ?? 0,
+      events: events.reduce((sum, row) => sum + (row.pageviews as number), 0),
+      byEvent: Object.fromEntries(events.map((row) => [row.name as string, { count: row.pageviews as number, visitors: row.visitors as number }])),
     });
   }
-  return { firstDay, days };
+  return days;
+}
+
+export async function getDays(db: D1Database, site: SiteRow, range: Range, now: number): Promise<{ firstDay: string | null; days: Day[] }> {
+  const [first, rows] = await db.batch<Record<string, unknown>>([
+    db.prepare(FIRST_DAYS).bind(site.id),
+    db.prepare(DAY_ROWS).bind(site.id, range.from, range.to, site.rolled_day),
+  ]);
+  const firstDay = firstOf(first!.results[0]!);
+  return { firstDay, days: toDays(site, firstDay, rows!.results, range, now) };
+}
+
+/** The closed days of several sites, in one request: one statement per site. */
+export async function getDaysOfSites(db: D1Database, sites: Array<SiteRow & { firstDay: string | null }>, range: Range, now: number) {
+  if (sites.length === 0) return [];
+  // shortcut: one statement per site keeps under D1's 50 queries per request on the free plan up to about 45 sites; page by domain past that.
+  const results = await db.batch<Record<string, unknown>>(sites.map((site) => db.prepare(DAY_ROWS).bind(site.id, range.from, range.to, site.rolled_day)));
+  return sites.map((site, i) => ({ domain: site.domain, timezone: site.timezone, firstDay: site.firstDay, days: toDays(site, site.firstDay, results[i]!.results, range, now) }));
 }
 
 /** A site's totals and tables over any range of days: the dashboard's figures, without a period. */

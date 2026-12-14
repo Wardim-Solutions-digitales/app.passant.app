@@ -119,12 +119,32 @@ describe('the read API', () => {
     expect(body.site).toEqual({ domain: 'first.example', timezone: 'UTC' });
     expect(body.firstDay).toBe('2026-03-08');
     expect(body.days).toEqual([
-      { day: '2026-03-08', visitors: 4, sessions: 5, pageviews: 9, bounces: 2, duration: 300, events: 3 },
-      { day: '2026-03-09', visitors: 0, sessions: 0, pageviews: 0, bounces: 0, duration: 0, events: 0 },
-      { day: '2026-03-10', visitors: 1, sessions: 1, pageviews: 2, bounces: 0, duration: 120, events: 1 },
-      { day: '2026-03-11', visitors: 0, sessions: 0, pageviews: 0, bounces: 0, duration: 0, events: 0 },
-      { day: '2026-03-12', visitors: 1, sessions: 1, pageviews: 1, bounces: 1, duration: 0, events: 0 },
+      { day: '2026-03-08', visitors: 4, sessions: 5, pageviews: 9, bounces: 2, duration: 300, events: 3, byEvent: { appel: { count: 3, visitors: 2 } } },
+      { day: '2026-03-09', visitors: 0, sessions: 0, pageviews: 0, bounces: 0, duration: 0, events: 0, byEvent: {} },
+      { day: '2026-03-10', visitors: 1, sessions: 1, pageviews: 2, bounces: 0, duration: 120, events: 1, byEvent: { devis: { count: 1, visitors: 1 } } },
+      { day: '2026-03-11', visitors: 0, sessions: 0, pageviews: 0, bounces: 0, duration: 0, events: 0, byEvent: {} },
+      { day: '2026-03-12', visitors: 1, sessions: 1, pageviews: 1, bounces: 1, duration: 0, events: 0, byEvent: {} },
     ]);
+  });
+
+  it('gives the closed days of every site in one call', async () => {
+    const owner = await setup('first.example', 'UTC');
+    const second = await addSite(owner, 'second.example', 'Europe/Brussels');
+    await hit({ id: 1, domain: 'first.example', timezone: 'UTC' }, { at: '2026-03-10T10:00:00Z' });
+    await hit(second, { at: '2026-03-11T10:00:00Z', name: 'appel' });
+    await hit(second, { at: '2026-03-11T10:01:00Z', name: 'appel' });
+    const key = await newKey(owner);
+
+    const response = await read('/api/v1/days?from=2026-03-10&to=2026-03-11', key);
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { from: string; to: string; sites: Array<{ domain: string; timezone: string; firstDay: string; days: Array<Record<string, unknown>> }> };
+    expect([body.from, body.to]).toEqual(['2026-03-10', '2026-03-11']);
+    expect(body.sites.map((s) => [s.domain, s.timezone, s.firstDay, s.days.map((d) => [d.day, d.visitors, d.events, d.byEvent])])).toEqual([
+      ['first.example', 'UTC', '2026-03-10', [['2026-03-10', 1, 0, {}], ['2026-03-11', 0, 0, {}]]],
+      ['second.example', 'Europe/Brussels', '2026-03-11', [['2026-03-11', 1, 2, { appel: { count: 2, visitors: 1 } }]]],
+    ]);
+    expect(await errorOf(await read('/api/v1/days?from=2026-03-11&to=2026-03-10', key))).toEqual([400, 'range']);
+    expect(await errorOf(await read('/api/v1/days?from=2026-03-10&to=2026-03-11'))).toEqual([401, 'key']);
   });
 
   it('never gives the day in progress', async () => {

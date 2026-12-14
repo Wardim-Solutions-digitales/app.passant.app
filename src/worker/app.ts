@@ -4,7 +4,7 @@ import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
 
 import { DIMENSIONS, type Me, PERIODS, type Period, type Role, type SiteInfo } from '../shared/types';
-import { apiBreakdowns, apiDays, apiSites, createKey, deleteKey, listKeys } from './api';
+import { apiAllDays, apiBreakdowns, apiDays, apiSites, createKey, deleteKey, listKeys } from './api';
 import { MAY_READ, acceptInvite, acceptReset, cancelInvite, createInvite, createReset, listPeople, owner, readInvite, readReset, removePerson, updatePerson } from './access';
 import { type AppEnv, DOMAIN, changePassword, currentUser, login, setup, signOut, text } from './auth';
 import { collect, normalizeDomain } from './ingest';
@@ -152,6 +152,7 @@ app.post('/api/keys', createKey);
 app.delete('/api/keys/:id', deleteKey);
 // The read API, for another tool holding a key: no cookie, nothing written.
 app.get('/api/v1/sites', apiSites);
+app.get('/api/v1/days', apiAllDays);
 app.get('/api/v1/sites/:domain/days', apiDays);
 app.get('/api/v1/sites/:domain/breakdowns', apiBreakdowns);
 
