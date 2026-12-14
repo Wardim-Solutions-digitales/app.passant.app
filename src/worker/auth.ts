@@ -156,15 +156,12 @@ export async function setup(c: AppContext): Promise<Response> {
 // Verified against when the email is unknown, so both cases take equally long.
 let decoy: Promise<string> | undefined;
 
-export async function login(c: AppContext): Promise<Response> {
-  const body = (await c.req.json().catch(() => ({}))) as { email?: unknown; password?: unknown };
-  const email = text(body.email).toLowerCase().slice(0, 255);
-  const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
-
+/**
+ * Record one password attempt for this account, or answer 429 if there were
+ * too many. A right password then forgets the attempt with `forgive`.
+ */
+async function attempt(c: AppContext, secret: string, email: string): Promise<{ now: number; nonce: number } | Response> {
   const db = c.env.DB;
-  const secret = await cookieSecret(db);
-  if (!secret) return c.json({ error: 'invalid' }, 401);
-
   // The address is only ever stored as a keyed hash.
   const ip = c.req.header('cf-connecting-ip') ?? '';
   const digest = await crypto.subtle.digest('SHA-256', encoder.encode(`${secret}\n${ip}`));
@@ -175,7 +172,7 @@ export async function login(c: AppContext): Promise<Response> {
   // The attempt is recorded before the password is checked, in the same
   // transaction as the count, so parallel guesses cannot all slip under the limit.
   const now = Math.floor(Date.now() / 1000);
-  const nonce = crypto.getRandomValues(new Uint32Array(1))[0];
+  const nonce = crypto.getRandomValues(new Uint32Array(1))[0]!;
   const record = db.prepare('INSERT INTO login_failures (key, ts, nonce) VALUES (?, ?, ?)');
   const count = db.prepare('SELECT COUNT(*) AS n FROM login_failures WHERE key = ? AND ts > ?');
   const results = await db.batch<{ n: number }>([
@@ -191,6 +188,22 @@ export async function login(c: AppContext): Promise<Response> {
     c.header('retry-after', String(WINDOW));
     return c.json({ error: 'too_many_attempts' }, 429);
   }
+  return { now, nonce };
+}
+
+const forgive = (db: D1Database, tried: { now: number; nonce: number }) =>
+  db.prepare('DELETE FROM login_failures WHERE ts = ? AND nonce = ?').bind(tried.now, tried.nonce);
+
+export async function login(c: AppContext): Promise<Response> {
+  const body = (await c.req.json().catch(() => ({}))) as { email?: unknown; password?: unknown };
+  const email = text(body.email).toLowerCase().slice(0, 255);
+  const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
+
+  const db = c.env.DB;
+  const secret = await cookieSecret(db);
+  if (!secret) return c.json({ error: 'invalid' }, 401);
+  const tried = await attempt(c, secret, email);
+  if (tried instanceof Response) return tried;
 
   const user = await db
     .prepare('SELECT id, password, token_version FROM users WHERE email = ?')
@@ -203,13 +216,39 @@ export async function login(c: AppContext): Promise<Response> {
 
   // A sign-in that worked was not a failure. It is also the one moment the
   // password is at hand to hash it again after PBKDF2_ITERATIONS was changed.
-  const cleanup = [db.prepare('DELETE FROM login_failures WHERE ts = ? AND nonce = ?').bind(now, nonce)];
+  const cleanup = [forgive(db, tried)];
   if (!user.password.startsWith(`pbkdf2$${iterations}$`)) {
     cleanup.push(db.prepare('UPDATE users SET password = ? WHERE id = ?').bind(await hashPassword(password, iterations), user.id));
   }
   await db.batch(cleanup);
 
   await signIn(c, secret, user);
+  return c.json({ ok: true });
+}
+
+/** A new password for the signed-in user. Their other sessions end; this one goes on. */
+export async function changePassword(c: AppContext): Promise<Response> {
+  const user = await currentUser(c);
+  if (!user) return c.json({ error: 'unauthorized' }, 401);
+  const body = (await c.req.json().catch(() => ({}))) as { current?: unknown; password?: unknown };
+  const current = typeof body.current === 'string' ? body.current.slice(0, 200) : '';
+  // As at setup: the dashboard sends stretched keys, this guards direct calls.
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (password.length < 10 || password.length > 200) return c.json({ error: 'password' }, 400);
+
+  const db = c.env.DB;
+  const secret = (await cookieSecret(db))!;
+  // Whoever holds a stolen cookie must not get unlimited guesses at the password.
+  const tried = await attempt(c, secret, user.email);
+  if (tried instanceof Response) return tried;
+  const row = (await db.prepare('SELECT password, token_version FROM users WHERE id = ?').bind(user.id).first<{ password: string; token_version: number }>())!;
+  if (!(await verifyPassword(current, row.password))) return c.json({ error: 'invalid' }, 403);
+
+  await db.batch([
+    forgive(db, tried),
+    db.prepare('UPDATE users SET password = ?, token_version = token_version + 1 WHERE id = ?').bind(await hashPassword(password, iterationsOf(c.env)), user.id),
+  ]);
+  await signIn(c, secret, { id: user.id, token_version: row.token_version + 1 });
   return c.json({ ok: true });
 }
 

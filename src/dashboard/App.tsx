@@ -1,18 +1,22 @@
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { Me } from '../shared/types';
 import { ApiError, api } from './api';
-import { Dashboard } from './Dashboard';
+import { Dashboard, onHashChange } from './Dashboard';
 import { Globe } from './Globe';
 import { t } from './i18n';
 import { Logo } from './Logo';
 import { Field, TimezoneSelect, localTimezone } from './parts';
+import { PublicSite } from './Public';
 
 export function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [failed, setFailed] = useState(false);
-  // An invitation link: #/invite/<token>. The part after # is never sent to a server.
-  const [invite, setInvite] = useState(() => /^#\/invite\/([0-9a-f]{64})$/.exec(window.location.hash)?.[1]);
+  // An invitation or reset link: #/invite/<token>, #/reset/<token>. The part after # is never sent to a server.
+  const [link, setLink] = useState(() => {
+    const [, kind, token] = /^#\/(invite|reset)\/([0-9a-f]{64}|\d+\.\d+\.[0-9a-f]{64})$/.exec(window.location.hash) ?? [];
+    return token ? { kind: kind as LinkKind, token } : undefined;
+  });
 
   const refresh = () =>
     api
@@ -20,18 +24,22 @@ export function App() {
       .then(setMe)
       .catch(() => setFailed(true));
   useEffect(() => void refresh(), []);
+  const hash = useSyncExternalStore(onHashChange, () => window.location.hash);
 
+  // A public link (#/share/<token>[/<section>]) needs no account, and no answer from /api/me.
+  const [, shared, section] = /^#\/share\/([0-9a-f]{64})(?:\/(\w+))?$/.exec(hash) ?? [];
+  if (shared) return <PublicSite token={shared} tab={section} />;
   if (failed) return <p className="center" role="alert">{t.error}</p>;
   if (!me) return <p className="center">{t.loading}</p>;
   if (me.needsSetup) return <Setup onDone={refresh} />;
-  if (invite) {
+  if (link) {
     // The link has done its job, or cannot: back to the plain address either way.
     const leave = () => {
       window.location.hash = '';
-      setInvite(undefined);
+      setLink(undefined);
       return refresh();
     };
-    return <AcceptInvite token={invite} onDone={leave} />;
+    return <LinkPage {...link} onDone={leave} />;
   }
   if (!me.user) return <Login onDone={refresh} />;
   return <Dashboard me={me} onSignOut={() => api.logout().then(refresh)} onSitesChanged={refresh} />;
@@ -112,25 +120,34 @@ function Login({ onDone }: { onDone: () => void }) {
       <Field label={t.password}>
         <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </Field>
+      <p className="muted forgot">
+        {t.forgotPassword} <a href={`${SOURCE}#forgotten-password`}>{t.forgotOwner}</a>
+      </p>
     </AuthForm>
   );
 }
 
-/** The page behind an invitation link: the address is given, the person chooses a password. */
-function AcceptInvite({ token, onDone }: { token: string; onDone: () => void }) {
+type LinkKind = 'invite' | 'reset';
+
+/** The page behind an invitation or reset link: the address is given, the person chooses a password. */
+function LinkPage({ kind, token, onDone }: { kind: LinkKind; token: string; onDone: () => void }) {
   const [email, setEmail] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const [password, setPassword] = useState('');
+  const page =
+    kind === 'invite'
+      ? { open: api.openInvite, accept: api.acceptInvite, title: t.inviteTitle, intro: t.inviteIntro, submit: t.createAccess, goneTitle: t.inviteGoneTitle, gone: t.inviteGone }
+      : { open: api.openReset, accept: api.acceptReset, title: t.resetTitle, intro: t.resetIntro, submit: t.savePassword, goneTitle: t.resetGoneTitle, gone: t.resetGone };
   useEffect(() => {
-    api
-      .openInvite(token)
-      .then((invite) => setEmail(invite.email))
+    page
+      .open(token)
+      .then((answer) => setEmail(answer.email))
       .catch(() => setGone(true));
   }, [token]);
 
   if (gone) {
     return (
-      <AuthForm title={t.inviteGoneTitle} intro={t.inviteGone} submit={t.signIn} action={async () => undefined} message={() => t.error} onDone={onDone}>
+      <AuthForm title={page.goneTitle} intro={page.gone} submit={t.signIn} action={async () => undefined} message={() => t.error} onDone={onDone}>
         {null}
       </AuthForm>
     );
@@ -138,11 +155,11 @@ function AcceptInvite({ token, onDone }: { token: string; onDone: () => void }) 
   if (email === null) return <p className="center">{t.loading}</p>;
   return (
     <AuthForm
-      title={t.inviteTitle}
-      intro={t.inviteIntro}
-      submit={t.createAccess}
-      action={() => api.acceptInvite(token, email, password)}
-      message={(e) => (e.code === 'invite' ? t.inviteGone : e.code === 'password' ? t.invalid_password : t.error)}
+      title={page.title}
+      intro={page.intro}
+      submit={page.submit}
+      action={() => page.accept(token, email, password)}
+      message={(e) => (e.code === kind ? page.gone : e.code === 'password' ? t.invalid_password : t.error)}
       onDone={onDone}
     >
       <Field label={t.email}>

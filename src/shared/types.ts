@@ -4,6 +4,8 @@ export interface SiteInfo {
   id: number;
   domain: string;
   timezone: string;
+  /** The token of the site's public link, null without one. Sent to owners only. */
+  share?: string | null;
 }
 
 export interface Me {

@@ -1,0 +1,117 @@
+/**
+ * What an owner does with a site once it exists: change its time zone, delete
+ * it, and give it a public link; and what that link opens, for anyone.
+ */
+
+import type { Context } from 'hono';
+
+import { DIMENSIONS, type Dimension, type Filters, PERIODS, type Period } from '../shared/types';
+import { owner } from './access';
+import { type AppEnv, text } from './auth';
+import { type SiteRow, getStats } from './stats';
+import { isTimezone, localParts, shiftDay } from './time';
+import { hex } from './visitor';
+
+type AppContext = Context<AppEnv>;
+
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+const bodyOf = async (c: AppContext) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+
+/** A site of the signed-in owner's organisation, or the answer to send instead. */
+async function ownSite(c: AppContext): Promise<{ id: number; rolled_day: string } | Response> {
+  const who = await owner(c);
+  if (who instanceof Response) return who;
+  const site = await c.env.DB.prepare('SELECT id, rolled_day FROM sites WHERE id = ? AND org_id = ?')
+    .bind(Number(c.req.param('id')) || 0, who.org)
+    .first<{ id: number; rolled_day: string }>();
+  return site ?? c.json({ error: 'not_found' }, 404);
+}
+
+/** A new time zone. Days already counted stay in the zone they were counted in. */
+export async function updateSite(c: AppContext): Promise<Response> {
+  const site = await ownSite(c);
+  if (site instanceof Response) return site;
+  const timezone = text((await bodyOf(c)).timezone);
+  if (!isTimezone(timezone)) return c.json({ error: 'timezone' }, 400);
+
+  // In a zone behind the old one, new visits can land on a day already folded
+  // into stats_daily: open that day again, the cron folds it anew from sessions.
+  const lastClosed = shiftDay(localParts(timezone, nowSeconds()).day, -1);
+  const rolled = site.rolled_day > lastClosed ? lastClosed : site.rolled_day;
+  await c.env.DB.prepare('UPDATE sites SET timezone = ?, rolled_day = ? WHERE id = ?').bind(timezone, rolled, site.id).run();
+  return c.json({ ok: true });
+}
+
+/** The site and everything counted for it. Cannot be undone. */
+export async function deleteSite(c: AppContext): Promise<Response> {
+  const site = await ownSite(c);
+  if (site instanceof Response) return site;
+  const db = c.env.DB;
+  // shortcut: every deleted row counts as a D1 write (100,000 a day on the free
+  // plan), so a site with a very long history may need a quieter day; batch by
+  // day if that ever bites. Isolates that cached the site (ingest.ts, one minute)
+  // can still store a few visits under its id; they are never read.
+  await db.batch(
+    ['sessions', 'stats_daily', 'site_access', 'sites'].map((table) =>
+      db.prepare(`DELETE FROM ${table} WHERE ${table === 'sites' ? 'id' : 'site_id'} = ?`).bind(site.id),
+    ),
+  );
+  return c.json({ ok: true });
+}
+
+/** A new public link, which replaces the previous one. */
+export async function shareSite(c: AppContext): Promise<Response> {
+  const site = await ownSite(c);
+  if (site instanceof Response) return site;
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  await c.env.DB.prepare('UPDATE sites SET share_token = ? WHERE id = ?').bind(token, site.id).run();
+  return c.json({ token });
+}
+
+export async function unshareSite(c: AppContext): Promise<Response> {
+  const site = await ownSite(c);
+  if (site instanceof Response) return site;
+  await c.env.DB.prepare('UPDATE sites SET share_token = NULL WHERE id = ?').bind(site.id).run();
+  return c.json({ ok: true });
+}
+
+/** The site a public link opens, after a per-address brake: the link needs no account. */
+async function sharedSite(c: AppContext, token: unknown): Promise<SiteRow | Response> {
+  const ip = c.req.header('cf-connecting-ip') ?? '';
+  if (c.env.EVENTS && !(await c.env.EVENTS.limit({ key: `share:${ip}` })).success) return c.json({ error: 'too_many_requests' }, 429);
+  const value = typeof token === 'string' && /^[0-9a-f]{64}$/.test(token) ? token : null;
+  const site = value
+    ? await c.env.DB.prepare('SELECT id, domain, timezone, rolled_day FROM sites WHERE share_token = ?').bind(value).first<SiteRow>()
+    : null;
+  return site ?? c.json({ error: 'share' }, 404);
+}
+
+export async function readShared(c: AppContext): Promise<Response> {
+  const site = await sharedSite(c, (await bodyOf(c)).token);
+  if (site instanceof Response) return site;
+  return c.json({ site: { id: site.id, domain: site.domain, timezone: site.timezone } });
+}
+
+export async function sharedStats(c: AppContext): Promise<Response> {
+  const body = await bodyOf(c);
+  const site = await sharedSite(c, body.token);
+  if (site instanceof Response) return site;
+  const period = body.period as Period;
+  if (!PERIODS.includes(period)) return c.json({ error: 'period' }, 400);
+  const given = body.filters ?? {};
+  if (typeof given !== 'object' || Array.isArray(given)) return c.json({ error: 'filter' }, 400);
+  const filters = filtersFrom(given as Record<string, unknown>);
+  if (!filters) return c.json({ error: 'filter' }, 400);
+  return c.json(await getStats(c.env.DB, site, period, nowSeconds(), filters));
+}
+
+/** Filters as sent, if every key is a dimension and every value a short string; null otherwise. */
+export function filtersFrom(given: Record<string, unknown>): Filters | null {
+  const filters: Filters = {};
+  for (const [dim, value] of Object.entries(given)) {
+    if (value === undefined) continue;
+    if (!DIMENSIONS.includes(dim as Dimension) || typeof value !== 'string' || value.length > 1000) return null;
+    filters[dim as Dimension] = value;
+  }
+  return filters;
+}

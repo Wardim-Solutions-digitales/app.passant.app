@@ -3,10 +3,11 @@ import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
 
-import { DIMENSIONS, type Filters, type Me, PERIODS, type Period, type Role, type SiteInfo } from '../shared/types';
-import { MAY_READ, acceptInvite, cancelInvite, createInvite, listPeople, owner, readInvite, removePerson, updatePerson } from './access';
-import { type AppEnv, DOMAIN, currentUser, login, setup, signOut, text } from './auth';
+import { DIMENSIONS, type Me, PERIODS, type Period, type Role, type SiteInfo } from '../shared/types';
+import { MAY_READ, acceptInvite, acceptReset, cancelInvite, createInvite, createReset, listPeople, owner, readInvite, readReset, removePerson, updatePerson } from './access';
+import { type AppEnv, DOMAIN, changePassword, currentUser, login, setup, signOut, text } from './auth';
 import { collect, normalizeDomain } from './ingest';
+import { deleteSite, filtersFrom, readShared, shareSite, sharedStats, unshareSite, updateSite } from './sites';
 import { type SiteRow, getOverview, getStats } from './stats';
 import { isTimezone } from './time';
 
@@ -40,7 +41,7 @@ app.get('/api/me', async (c) => {
   }
   const [sites, membership] = await c.env.DB.batch<Record<string, unknown>>([
     c.env.DB.prepare(
-      `SELECT s.id, s.domain, s.timezone FROM sites s
+      `SELECT s.id, s.domain, s.timezone, s.share_token AS share FROM sites s
        JOIN memberships m ON m.org_id = s.org_id
        WHERE m.user_id = ? AND ${MAY_READ} ORDER BY s.domain`,
     ).bind(user.id),
@@ -48,7 +49,9 @@ app.get('/api/me', async (c) => {
     c.env.DB.prepare('SELECT role FROM memberships WHERE user_id = ? ORDER BY role LIMIT 1').bind(user.id),
   ]);
   const role = (membership!.results[0]?.role as Role | undefined) ?? 'viewer';
-  return c.json<Me>({ needsSetup: false, user: { email: user.email, role }, sites: sites!.results as unknown as SiteInfo[] });
+  // The public link of a site is the owners' business.
+  const list = (sites!.results as unknown as SiteInfo[]).map(({ share, ...site }) => (role === 'owner' ? { ...site, share } : site));
+  return c.json<Me>({ needsSetup: false, user: { email: user.email, role }, sites: list });
 });
 
 app.post('/api/setup', setup);
@@ -57,6 +60,7 @@ app.post('/api/logout', async (c) => {
   await signOut(c);
   return c.json({ ok: true });
 });
+app.post('/api/password', changePassword);
 
 /** Follow one more site. Only an owner can, and only in their own organisation. */
 app.post('/api/sites', async (c) => {
@@ -112,25 +116,33 @@ app.get('/api/sites/:id/stats', async (c) => {
   if (!site) return c.json({ error: 'not_found' }, 404);
 
   // A filter is a dimension given in the address: ?country=BE&referrer=google.com.
-  const filters: Filters = {};
-  for (const dim of DIMENSIONS) {
-    const value = c.req.query(dim);
-    if (value === undefined) continue;
-    if (value.length > 1000) return c.json({ error: 'filter' }, 400);
-    filters[dim] = value;
-  }
+  const filters = filtersFrom(Object.fromEntries(DIMENSIONS.map((dim) => [dim, c.req.query(dim)])));
+  if (!filters) return c.json({ error: 'filter' }, 400);
 
   return c.json(await getStats(c.env.DB, site, period, Math.floor(Date.now() / 1000), filters));
 });
+
+// A site's settings, its deletion and its public link: owners only (sites.ts checks it).
+app.put('/api/sites/:id', updateSite);
+app.delete('/api/sites/:id', deleteSite);
+app.put('/api/sites/:id/share', shareSite);
+app.delete('/api/sites/:id/share', unshareSite);
+// What a public link opens, for anyone who holds it. The token travels in the body.
+app.post('/api/share/site', readShared);
+app.post('/api/share/stats', sharedStats);
 
 // Who has access: read and changed by owners only (access.ts checks it).
 app.get('/api/people', listPeople);
 app.put('/api/people/:id', updatePerson);
 app.delete('/api/people/:id', removePerson);
+app.post('/api/people/:id/reset', createReset);
 app.post('/api/invites', createInvite);
 app.delete('/api/invites', cancelInvite);
 // The two calls of someone who holds an invitation link, before they have an account.
 app.post('/api/invites/open', readInvite);
 app.post('/api/invites/accept', acceptInvite);
+// The same two calls for a password reset link.
+app.post('/api/reset/open', readReset);
+app.post('/api/reset', acceptReset);
 
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));

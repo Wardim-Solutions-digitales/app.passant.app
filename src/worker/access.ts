@@ -3,13 +3,15 @@
  * who else comes in; a viewer reads the sites they were given.
  *
  * People join through an invitation link that the owner passes on: a
- * self-hosted instance has no way to send an email.
+ * self-hosted instance has no way to send an email. A forgotten password is
+ * handled the same way, with a reset link (reset-token.ts).
  */
 
 import type { Context } from 'hono';
 
 import type { Invite, People, Person, Role } from '../shared/types';
 import { type AppEnv, EMAIL, type User, cookieSecret, currentUser, hashPassword, iterationsOf, signIn, text } from './auth';
+import { RESET_TTL, checkResetToken, parseResetToken, resetToken } from './reset-token';
 import { hex } from './visitor';
 
 type AppContext = Context<AppEnv>;
@@ -190,6 +192,57 @@ export async function removePerson(c: AppContext): Promise<Response> {
     db.prepare('DELETE FROM memberships WHERE user_id = ? AND org_id = ?').bind(target.id, target.org),
     db.prepare('DELETE FROM users WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?1)').bind(target.id),
   ]);
+  return c.json({ ok: true });
+}
+
+/** A link that lets someone else of the organisation choose a new password. Shown once. */
+export async function createReset(c: AppContext): Promise<Response> {
+  const target = await member(c);
+  if (target instanceof Response) return target;
+  // One's own password is changed from the account page, with the current one.
+  if (target.self) return c.json({ error: 'self' }, 400);
+  const db = c.env.DB;
+  const hash = (await db.prepare('SELECT password FROM users WHERE id = ?').bind(target.id).first<string>('password'))!;
+  return c.json({ token: await resetToken((await cookieSecret(db))!, target.id, hash, nowSeconds() + RESET_TTL) });
+}
+
+/** The account a reset link is for, if the link still works. */
+async function openReset(db: D1Database, token: unknown): Promise<{ id: number; email: string; password: string; token_version: number } | null> {
+  const claimed = parseResetToken(token);
+  const secret = await cookieSecret(db);
+  if (!claimed || !secret) return null;
+  const user = await db
+    .prepare('SELECT id, email, password, token_version FROM users WHERE id = ?')
+    .bind(claimed.id)
+    .first<{ id: number; email: string; password: string; token_version: number }>();
+  return user && (await checkResetToken(token as string, secret, user.password, nowSeconds())) ? user : null;
+}
+
+/** Who a reset link is for, so the page can say so before a password is chosen. */
+export async function readReset(c: AppContext): Promise<Response> {
+  const user = await openReset(c.env.DB, (await bodyOf(c)).token);
+  return user ? c.json({ email: user.email }) : c.json({ error: 'reset' }, 404);
+}
+
+/** Set the new password, end every session of the account, and sign the holder in. */
+export async function acceptReset(c: AppContext): Promise<Response> {
+  const db = c.env.DB;
+  const body = await bodyOf(c);
+  // As at setup: the dashboard sends a stretched key, this guards direct calls.
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (password.length < 10 || password.length > 200) return c.json({ error: 'password' }, 400);
+
+  const user = await openReset(db, body.token);
+  if (!user) return c.json({ error: 'reset' }, 404);
+  // Only if the password is still the one the link was made for: of two
+  // uses at once, the second changes nothing.
+  const done = await db
+    .prepare('UPDATE users SET password = ?, token_version = token_version + 1 WHERE id = ? AND password = ?')
+    .bind(await hashPassword(password, iterationsOf(c.env)), user.id, user.password)
+    .run();
+  if (done.meta.changes !== 1) return c.json({ error: 'reset' }, 404);
+
+  await signIn(c, (await cookieSecret(db))!, { id: user.id, token_version: user.token_version + 1 });
   return c.json({ ok: true });
 }
 

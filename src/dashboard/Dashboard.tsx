@@ -1,24 +1,28 @@
 import { useState, useSyncExternalStore } from 'react';
 
 import type { Me, Period } from '../shared/types';
+import { Account } from './Account';
 import { AccountMenu } from './AccountMenu';
 import { t } from './i18n';
 import { Icon } from './icons';
 import { Logo } from './Logo';
+import { api } from './api';
 import { NEW_SITE, Overview } from './Overview';
 import { People } from './People';
 import { SitePage, TABS } from './SitePage';
+import { SiteSettings } from './SiteSettings';
 import { SiteSwitcher } from './SiteSwitcher';
 import { THEMES, setTheme, storedTheme } from './theme';
 
 // The page shown lives in the address (#/sites, #/site/3/pages), so the back button
 // and a bookmark work, without the server knowing about pages.
-const onHashChange = (notify: () => void) => {
+export const onHashChange = (notify: () => void) => {
   window.addEventListener('hashchange', notify);
   return () => window.removeEventListener('hashchange', notify);
 };
 const ALL = '#/sites';
 const PEOPLE = '#/people';
+const ACCOUNT = '#/account';
 const pathOf = (siteId: number) => `#/site/${siteId}`;
 
 export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged: () => Promise<unknown> }) {
@@ -29,10 +33,13 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
 
   const owner = me.user?.role === 'owner';
   const people = owner && hash === PEOPLE;
+  const account = hash === ACCOUNT;
 
   const [, wantedId, wantedTab] = /^#\/site\/(\d+)(?:\/(\w+))?$/.exec(hash) ?? [];
   const wanted = Number(wantedId);
-  const tab = TABS.find((name) => name === wantedTab) ?? TABS[0];
+  // The settings are the owners' business.
+  const tabs = owner ? TABS : TABS.filter((name) => name !== 'settings');
+  const tab = tabs.find((name) => name === wantedTab) ?? tabs[0]!;
   // With a single site and no page asked for, its figures are the home page.
   const site = me.sites.find((s) => s.id === wanted) ?? (hash === '' && me.sites.length === 1 ? me.sites[0] : undefined);
 
@@ -42,7 +49,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
         <div className="appbar-inner">
           <a className="wordmark" href={ALL}><Logo size={24} /> Passant</a>
           {/* Read as a path: every site, then the one being read. */}
-          <a className="crumb" href={ALL} aria-current={site || people ? undefined : 'page'}>{t.allSites}</a>
+          <a className="crumb" href={ALL} aria-current={site || people || account ? undefined : 'page'}>{t.allSites}</a>
           <span className="crumb-sep" aria-hidden="true">/</span>
           <SiteSwitcher
             sites={me.sites}
@@ -61,6 +68,10 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
           <div className="bar-end">
             <ThemeSwitch />
             <AccountMenu email={me.user!.email} role={me.user!.role} onSignOut={props.onSignOut}>
+              <a href={ACCOUNT} aria-current={account ? 'page' : undefined}>
+                <Icon name="lock" />
+                {t.password}
+              </a>
               {owner && (
                 <a href={PEOPLE} aria-current={people ? 'page' : undefined}>
                   <Icon name="people" />
@@ -73,10 +84,22 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
       </header>
 
       <div className="page">
-        {people ? (
+        {account ? (
+          <Account email={me.user!.email} />
+        ) : people ? (
           <People sites={me.sites} me={me.user!.email} />
         ) : site ? (
-          <SitePage key={site.id} site={site} tab={tab} period={period} onPeriod={setPeriod} />
+          <SitePage
+            key={site.id}
+            site={site}
+            tab={tab}
+            tabs={tabs}
+            base={pathOf(site.id)}
+            period={period}
+            onPeriod={setPeriod}
+            load={(chosen, filters) => api.stats(site.id, chosen, filters)}
+            settings={owner && <SiteSettings site={site} onChanged={props.onSitesChanged} />}
+          />
         ) : (
           <Overview
             period={period}

@@ -46,6 +46,7 @@ export function People({ sites, me }: { sites: SiteInfo[]; me: string }) {
                   {person.email !== me && (
                     <div className="people-actions">
                       {person.role === 'viewer' && <EditSites person={person} sites={sites} onSave={(ids) => change(api.updatePerson(person.id, ids))} />}
+                      <ResetLink person={person} />
                       <button type="button" onClick={() => window.confirm(t.removeConfirm(person.email)) && change(api.removePerson(person.id))}>
                         {t.remove}
                       </button>
@@ -109,6 +110,34 @@ function EditSites({ person, sites, onSave }: { person: Person; sites: SiteInfo[
       <summary>{t.editSites}<span className="sr-only"> : {person.email}</span></summary>
       <SitePicker sites={sites} value={picked} onChange={setPicked} />
       <button type="button" disabled={picked.length === 0} onClick={() => onSave(picked)}>{t.save}</button>
+    </details>
+  );
+}
+
+/** A link with which someone who forgot their password chooses a new one. Shown once. */
+function ResetLink({ person }: { person: Person }) {
+  const [link, setLink] = useState('');
+  const [failed, setFailed] = useState(false);
+  const create = () =>
+    api
+      .resetLink(person.id)
+      .then(({ token }) => (setLink(`${location.origin}/#/reset/${token}`), setFailed(false)))
+      .catch(() => setFailed(true));
+  return (
+    <details>
+      <summary>{t.resetPassword}<span className="sr-only"> : {person.email}</span></summary>
+      {link ? (
+        <div role="status">
+          <p>{t.resetLinkNote}</p>
+          <Snippet code={link} />
+        </div>
+      ) : (
+        <>
+          <p className="muted">{t.resetExplain}</p>
+          {failed && <p role="alert" className="form-error">{t.error}</p>}
+          <button type="button" onClick={create}>{t.createResetLink}</button>
+        </>
+      )}
     </details>
   );
 }

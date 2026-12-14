@@ -29,17 +29,30 @@ export const api = {
   login: async (email: string, password: string) =>
     request<{ ok: true }>('/api/login', { email, password: await stretchPassword(email, password) }),
   logout: () => request<{ ok: true }>('/api/logout', undefined, 'POST'),
+  changePassword: async (email: string, current: string, password: string) =>
+    request<{ ok: true }>('/api/password', { current: await stretchPassword(email, current), password: await stretchPassword(email, password) }),
   overview: (period: Period) => request<Overview>(`/api/overview?period=${period}`),
   addSite: (input: SiteInput) => request<{ site: SiteInfo }>('/api/sites', input),
+  updateSite: (id: number, timezone: string) => request<{ ok: true }>(`/api/sites/${id}`, { timezone }, 'PUT'),
+  deleteSite: (id: number) => request<{ ok: true }>(`/api/sites/${id}`, undefined, 'DELETE'),
+  share: (id: number) => request<{ token: string }>(`/api/sites/${id}/share`, {}, 'PUT'),
+  unshare: (id: number) => request<{ ok: true }>(`/api/sites/${id}/share`, undefined, 'DELETE'),
+  // What a public link opens. As for invitations, the token travels in the body.
+  sharedSite: (token: string) => request<{ site: SiteInfo }>('/api/share/site', { token }),
+  sharedStats: (token: string, period: Period, filters: Filters) => request<Stats>('/api/share/stats', { token, period, filters }),
   people: () => request<People>('/api/people'),
   invite: (input: { email: string; role: Role; sites: number[] }) => request<{ token: string }>('/api/invites', input),
   cancelInvite: (email: string) => request<{ ok: true }>('/api/invites', { email }, 'DELETE'),
   updatePerson: (id: number, sites: number[]) => request<{ ok: true }>(`/api/people/${id}`, { sites }, 'PUT'),
   removePerson: (id: number) => request<{ ok: true }>(`/api/people/${id}`, undefined, 'DELETE'),
+  resetLink: (id: number) => request<{ token: string }>(`/api/people/${id}/reset`, {}),
   // The token travels in the body, never in an address a server would log.
   openInvite: (token: string) => request<{ email: string }>('/api/invites/open', { token }),
   acceptInvite: async (token: string, email: string, password: string) =>
     request<{ ok: true }>('/api/invites/accept', { token, password: await stretchPassword(email, password) }),
+  openReset: (token: string) => request<{ email: string }>('/api/reset/open', { token }),
+  acceptReset: async (token: string, email: string, password: string) =>
+    request<{ ok: true }>('/api/reset', { token, password: await stretchPassword(email, password) }),
   stats: (siteId: number, period: Period, filters: Filters = {}) =>
     request<Stats>(`/api/sites/${siteId}/stats?${new URLSearchParams({ period, ...filters })}`),
 };

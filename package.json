@@ -13,7 +13,8 @@
     "types": "wrangler types",
     "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.app.json",
     "test": "vitest run",
-    "import:edgemetry": "node scripts/import-edgemetry.mjs"
+    "import:edgemetry": "node scripts/import-edgemetry.mjs",
+    "reset-link": "node scripts/reset-link.mjs"
   },
   "dependencies": {
     "hono": "^5.0.2",

@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { type ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 
+import { toCsv } from '../shared/csv';
 import { DIMENSIONS, type Dimension, type Filters, type Period, type SiteInfo, type Stats } from '../shared/types';
-import { api } from './api';
 import { Chart } from './Chart';
 import { Globe, type Mark } from './Globe';
 import { fmt, t } from './i18n';
@@ -15,17 +15,31 @@ export type Tab = (typeof TABS)[number];
 /** The filters in force, and how a row of any table sets or lifts one. */
 const FilterContext = createContext<{ filters: Filters; toggle: (dim: Dimension, val: string) => void }>({ filters: {}, toggle: () => undefined });
 
-const hrefOf = (site: SiteInfo, tab: Tab) => (tab === 'overview' ? `#/site/${site.id}` : `#/site/${site.id}/${tab}`);
+/** The address of a section, under the address of the site's page (#/site/3, or a public link). */
+const hrefOf = (base: string, tab: Tab) => (tab === 'overview' ? base : `${base}/${tab}`);
 
-/** One site: its sections, all drawn from a single answer so switching is instant. */
-export function SitePage(props: { site: SiteInfo; tab: Tab; period: Period; onPeriod: (period: Period) => void }) {
-  const { site, tab, period } = props;
+/**
+ * One site: its sections, all drawn from a single answer so switching is
+ * instant. The caller says where the figures come from, which sections there
+ * are and, for an owner, what the settings section holds.
+ */
+export function SitePage(props: {
+  site: SiteInfo;
+  tab: Tab;
+  tabs: readonly Tab[];
+  base: string;
+  period: Period;
+  onPeriod: (period: Period) => void;
+  load: (period: Period, filters: Filters) => Promise<Stats>;
+  settings?: ReactNode;
+}) {
+  const { site, tab, period, base } = props;
   // Kept while the reader changes section or period; a new site starts without any.
   const [filters, setFilters] = useState<Filters>({});
   const filtered = Object.keys(filters).length > 0;
   const { data, stale, failed } = usePolled(
     `${site.id}/${period}/${JSON.stringify(filters)}`,
-    () => api.stats(site.id, period, filters),
+    () => props.load(period, filters),
     refreshOf(period, filtered),
   );
   // One value per table: picking the value in force lifts the filter.
@@ -34,17 +48,23 @@ export function SitePage(props: { site: SiteInfo; tab: Tab; period: Period; onPe
 
   return (
     <FilterContext value={{ filters, toggle }}>
-      <PageHead title={site.domain} live={data ? data.live : null} period={period} onPeriod={props.onPeriod} />
-      <SiteTabs site={site} tab={tab} />
+      <PageHead
+        title={site.domain}
+        live={data ? data.live : null}
+        period={period}
+        onPeriod={props.onPeriod}
+        action={data && tab !== 'settings' && <button type="button" onClick={() => download(data)}>{t.exportCsv}</button>}
+      />
+      <SiteTabs base={base} tabs={props.tabs} tab={tab} />
       {filtered && tab !== 'settings' && <ActiveFilters stats={data} onClear={() => setFilters({})} />}
       {failed && <p role="alert" className="form-error">{t.error}</p>}
 
       {tab === 'settings' ? (
-        <main key={tab} className="panel"><Settings site={site} /></main>
+        <main key={tab} className="panel">{props.settings}</main>
       ) : data ? (
         // Keyed by section: a new section fades in, a refresh of the figures does not.
         <main key={tab} className={stale ? 'panel stale' : 'panel'} aria-busy={stale}>
-          {tab === 'overview' && <OverviewTab site={site} stats={data} />}
+          {tab === 'overview' && <OverviewTab base={base} canSetUp={props.tabs.includes('settings')} stats={data} />}
           {tab === 'pages' && <Detail stats={data} dims={['page', 'entry', 'exit']} />}
           {tab === 'sources' && <Detail stats={data} dims={['referrer', 'utm_source', 'utm_medium', 'utm_campaign']} />}
           {tab === 'geo' && <Geography stats={data} />}
@@ -101,7 +121,17 @@ function ActiveFilters({ stats, onClear }: { stats: Stats | null; onClear: () =>
   );
 }
 
-function SiteTabs({ site, tab }: { site: SiteInfo; tab: Tab }) {
+/** Save the figures on screen as a CSV file. */
+function download(stats: Stats) {
+  const url = URL.createObjectURL(new Blob([toCsv(stats)], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `passant-${stats.site.domain}-${stats.from}-${stats.to}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function SiteTabs({ base, tabs, tab }: { base: string; tabs: readonly Tab[]; tab: Tab }) {
   const current = useRef<HTMLAnchorElement>(null);
   // On a phone the bar scrolls sideways: keep the open section in view. The
   // braces matter: recent browsers return a promise, which is no cleanup.
@@ -110,8 +140,8 @@ function SiteTabs({ site, tab }: { site: SiteInfo; tab: Tab }) {
   }, [tab]);
   return (
     <nav className="site-tabs" aria-label={t.sections}>
-      {TABS.map((name) => (
-        <a key={name} href={hrefOf(site, name)} ref={name === tab ? current : undefined} aria-current={name === tab ? 'page' : undefined}>
+      {tabs.map((name) => (
+        <a key={name} href={hrefOf(base, name)} ref={name === tab ? current : undefined} aria-current={name === tab ? 'page' : undefined}>
           {t[`tab_${name}`]}
         </a>
       ))}
@@ -171,12 +201,12 @@ const SUMMARY: Array<[Dimension, Tab]> = [
 ];
 const SUMMARY_ROWS = 5;
 
-function OverviewTab({ site, stats }: { site: SiteInfo; stats: Stats }) {
+function OverviewTab({ base, canSetUp, stats }: { base: string; canSetUp: boolean; stats: Stats }) {
   return (
     <>
       <Headline stats={stats} />
       {stats.totals.sessions === 0 && (
-        <p className="notice">{t.installWaiting} <a href={hrefOf(site, 'settings')}>{t.seeScript}</a></p>
+        <p className="notice">{t.installWaiting} {canSetUp && <a href={hrefOf(base, 'settings')}>{t.seeScript}</a>}</p>
       )}
       <Chart series={stats.series} step={stats.step} />
       <div className="cards">
@@ -184,7 +214,7 @@ function OverviewTab({ site, stats }: { site: SiteInfo; stats: Stats }) {
           <section key={dim} className="card">
             <div className="card-head">
               <h2>{t[dim]}</h2>
-              <a href={hrefOf(site, tab)}>{t.seeAll}<span aria-hidden="true"> →</span><span className="sr-only"> : {t[dim]}</span></a>
+              <a href={hrefOf(base, tab)}>{t.seeAll}<span aria-hidden="true"> →</span><span className="sr-only"> : {t[dim]}</span></a>
             </div>
             <Rows stats={stats} dim={dim} limit={SUMMARY_ROWS} />
           </section>
@@ -297,35 +327,6 @@ function Rows(props: { stats: Stats; dim: Dimension; limit?: number; full?: bool
         </tbody>
       </table>
       {full && rows.length >= 100 && <p className="muted empty">{t.firstRows}</p>}
-    </>
-  );
-}
-
-function Settings({ site }: { site: SiteInfo }) {
-  return (
-    <>
-      <section className="card">
-        <h2>{t.installTitle}</h2>
-        <p className="muted">{t.installIntro} <strong>{site.domain}</strong> :</p>
-        <Snippet code={`<script defer src="${location.origin}/p.js"></script>`} />
-      </section>
-      <section className="card">
-        <h2>{t.eventsTitle}</h2>
-        <p className="muted">{t.eventsHint}</p>
-        <Snippet code={`passant('${t.eventsExample}')`} />
-      </section>
-      <section className="card">
-        <h2>{t.ignoreTitle}</h2>
-        <p className="muted">{t.ignoreIntro}</p>
-        <Snippet code="localStorage.passant_ignore = 1" />
-      </section>
-      <section className="card">
-        <h2>{t.siteDetails}</h2>
-        <dl className="facts">
-          <div><dt>{t.domain}</dt><dd>{site.domain}</dd></div>
-          <div><dt>{t.timezone}</dt><dd>{site.timezone}</dd></div>
-        </dl>
-      </section>
     </>
   );
 }

@@ -95,6 +95,7 @@ button.quiet:hover { color: var(--text); }
 .auth h1 { font: 500 2.1rem/1.1 var(--display); letter-spacing: -0.02em; }
 .auth form .primary { margin-top: 0.4rem; }
 .auth-foot { justify-self: center; font-size: 0.85rem; }
+.forgot { margin: 0; font-size: 0.85rem; }
 .auth-side { display: none; }
 @media (min-width: 60rem) {
   .auth { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
@@ -249,6 +250,7 @@ main { display: grid; gap: 1rem; }
 .people-actions { display: flex; flex-wrap: wrap; align-items: start; gap: 0.5rem; }
 .people-actions summary { cursor: pointer; padding: 0.4rem 0; }
 .people-actions details[open] { display: grid; gap: 0.6rem; min-width: min(100%, 18rem); }
+.people-actions details p { margin: 0; }
 .site-picker { display: grid; gap: 0.3rem; max-height: 14rem; overflow: auto; margin: 0; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: 8px; }
 .site-picker legend { padding: 0 0.3rem; font-weight: 550; }
 .site-picker label { display: flex; align-items: center; gap: 0.5rem; }
@@ -256,6 +258,7 @@ main { display: grid; gap: 1rem; }
 .invite .primary { justify-self: start; }
 .invite-link { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .invite-link p { margin: 0 0 0.6rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
 .add-site { margin-bottom: 1.25rem; animation: panel-in 0.14s ease-out both; }
 .add-site-end { display: flex; align-items: center; gap: 1.25rem; }
 .add-site form { display: grid; gap: 0.9rem; max-width: 24rem; margin-top: 1rem; }
