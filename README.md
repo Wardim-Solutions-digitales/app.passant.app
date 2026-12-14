@@ -11,9 +11,9 @@ one D1 database. Deploy it on your own account, free plan included.
 
 > **Status: phase 2 in progress.** Several sites on one instance, with a page
 > that shows them all; six periods from today to twelve months, each compared
-> with the one before; filters; owners and viewers, invited by link. Goals,
-> public dashboards, CSV export, e-mail reports and the hosted service come in
-> later phases.
+> with the one before; filters; owners and viewers, invited by link; a public
+> link per site; CSV export. Goals, e-mail reports and the hosted service come
+> in later phases.
 
 ## Deploy
 
@@ -71,6 +71,14 @@ localStorage.passant_ignore = 1;
 
 Bots and automated browsers are dropped. Pages opened on `localhost` are
 ignored unless the script tag has a `data-local` attribute.
+
+A site's **Settings** section, which only owners see, also changes its time
+zone (days already counted stay in the zone they were counted in) and deletes
+it, with everything counted for it. Deleting cannot be undone.
+
+**Export CSV**, next to the periods, saves the figures on screen, filters
+included: the totals, one line per point of the chart, then every row of every
+table.
 
 ## Coming from Edgemetry
 
@@ -161,8 +169,71 @@ chooses their own password. From the same page you can change a viewer's
 sites, cancel an invitation, or remove someone, which deletes their account
 and ends their session.
 
-There is no "forgot my password" yet: remove the person and invite them
-again.
+### A public link for a client
+
+In a site's **Settings**, **Create a public link** gives an address that shows
+that site's figures to anyone who has it: no account, nothing to change, no
+settings. Send it to a client who only wants to look. **Replace the link** or
+**Cut the link** stops the old one at once.
+
+## Forgotten password
+
+Everyone changes their own password under **Password**, in the round button at
+the end of the top bar. Their other devices are then signed out.
+
+Someone who forgot theirs asks an owner. On the **Access** page, the owner
+opens **Reset the password** next to that person and sends them the link
+Passant gives. It works once, for 24 hours, and stops working as soon as the
+password changes by any other means. Using it signs the account out
+everywhere.
+
+An owner who forgot their own password, with no other owner to ask, makes the
+link from a clone of this repository, signed in to the Cloudflare account
+that holds the instance:
+
+```bash
+npm install
+npx wrangler login
+npm run reset-link -- https://<your-instance-address> <your-email>
+```
+
+The command only reads the database: it prints the link, which you open
+within 24 hours. With several Cloudflare accounts, set
+`CLOUDFLARE_ACCOUNT_ID` to the one that holds the instance.
+
+## Updating
+
+Each release is a tag (`v0.4.0`) with a section in
+[CHANGELOG.md](CHANGELOG.md), which says when a release changes the database.
+An update replaces the Worker's code and applies the new files of
+`migrations/`. Your figures, accounts and sites stay where they are, and the
+address of the script does not change: there is nothing to paste again on your
+sites.
+
+From the clone you deployed from:
+
+```bash
+git pull
+npm install
+npm run deploy
+```
+
+If you used the button, the copy on your Git account does not follow this
+repository on its own. Bring the new commits into it and push: Cloudflare then
+builds and deploys the push with the commands the button filled in from
+`package.json` (`npm run build`, `npm run deploy`), unless you changed them.
+`npm run deploy` is the one that applies migrations.
+
+Two things to know:
+
+- The new code goes live a few seconds before its migrations are applied.
+  During that moment a feature that needs a new table can answer with an
+  error.
+- Migrations only go forward. To undo a release that changed the database,
+  deploy the previous tag and restore the database with
+  [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/),
+  which keeps 7 days of history on the free plan. Restoring overwrites
+  everything recorded since that point.
 
 ## Security and privacy
 

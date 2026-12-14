@@ -112,6 +112,21 @@ and the database its SHA-256, so a copy of the database opens nothing. The
 link works once, for seven days, and the hourly job deletes the expired ones.
 Removing someone deletes their account, which ends their session at once.
 
+A site can have one public link, `#/share/<token>` with a 256-bit random token.
+Unlike an invitation, the token is stored in clear (`sites.share_token`) so the
+owner can find the link again; it opens the figures of that one site and
+nothing else, through two calls that carry it in the body. Those calls need no
+session, so they pass the same per-address rate limit as collection.
+
+A forgotten password is handled with a reset link, which an owner makes for
+someone else or `npm run reset-link` makes from the command line. It needs no
+table: the token is the user id, an expiry (24 hours) and an HMAC of both and of
+the account's current password hash, keyed with the cookie signing key
+(`src/worker/reset-token.ts`). Any new password changes the hash, so the link
+works once, and making one needs the key, which only the Worker and whoever
+holds the Cloudflare account can read. Setting a password through the link, or
+changing one's own, bumps the token version, so every other session ends.
+
 Dashboard passwords are stretched twice. The browser derives a key with 600,000
 PBKDF2-SHA256 iterations, salted with the account's email (`src/shared/password.ts`),
 and sends that instead of the password. The Worker hashes the key again with a
@@ -122,4 +137,5 @@ the setup form and read from D1 on every request.
 
 Sign-in attempts are recorded before the password is checked and counted in the
 same transaction: 5 per account and address, 20 per address, 50 per account,
-over 15 minutes. Addresses are stored only as a keyed hash.
+over 15 minutes. A wrong current password on the change-password form counts
+the same way. Addresses are stored only as a keyed hash.
