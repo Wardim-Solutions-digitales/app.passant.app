@@ -15,7 +15,7 @@ export type Tab = (typeof TABS)[number];
 /** The filters in force, and how a row of any table sets or lifts one. */
 const FilterContext = createContext<{ filters: Filters; toggle: (dim: Dimension, val: string) => void }>({ filters: {}, toggle: () => undefined });
 
-/** The address of a section, under the address of the site's page (#/site/3, or a public link). */
+/** The address of a section, under the address of the site's page (#/site/example.com, or a public link). */
 const hrefOf = (base: string, tab: Tab) => (tab === 'overview' ? base : `${base}/${tab}`);
 
 /**

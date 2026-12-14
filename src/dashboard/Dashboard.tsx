@@ -7,6 +7,7 @@ import { t } from './i18n';
 import { Icon } from './icons';
 import { Logo } from './Logo';
 import { api } from './api';
+import { pathOf, siteFromPath } from './order';
 import { NEW_SITE, Overview } from './Overview';
 import { People } from './People';
 import { SitePage, TABS } from './SitePage';
@@ -14,7 +15,7 @@ import { SiteSettings } from './SiteSettings';
 import { SiteSwitcher } from './SiteSwitcher';
 import { THEMES, setTheme, storedTheme } from './theme';
 
-// The page shown lives in the address (#/sites, #/site/3/pages), so the back button
+// The page shown lives in the address (#/sites, #/site/example.com/pages), so the back button
 // and a bookmark work, without the server knowing about pages.
 export const onHashChange = (notify: () => void) => {
   window.addEventListener('hashchange', notify);
@@ -23,7 +24,6 @@ export const onHashChange = (notify: () => void) => {
 const ALL = '#/sites';
 const PEOPLE = '#/people';
 const ACCOUNT = '#/account';
-const pathOf = (siteId: number) => `#/site/${siteId}`;
 
 export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged: () => Promise<unknown> }) {
   const { me } = props;
@@ -35,13 +35,12 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
   const people = owner && hash === PEOPLE;
   const account = hash === ACCOUNT;
 
-  const [, wantedId, wantedTab] = /^#\/site\/(\d+)(?:\/(\w+))?$/.exec(hash) ?? [];
-  const wanted = Number(wantedId);
+  const [, wantedSite, wantedTab] = /^#\/site\/([^/]+)(?:\/(\w+))?$/.exec(hash) ?? [];
   // The settings are the owners' business.
   const tabs = owner ? TABS : TABS.filter((name) => name !== 'settings');
   const tab = tabs.find((name) => name === wantedTab) ?? tabs[0]!;
   // With a single site and no page asked for, its figures are the home page.
-  const site = me.sites.find((s) => s.id === wanted) ?? (hash === '' && me.sites.length === 1 ? me.sites[0] : undefined);
+  const site = siteFromPath(me.sites, wantedSite) ?? (hash === '' && me.sites.length === 1 ? me.sites[0] : undefined);
 
   return (
     <>
@@ -56,7 +55,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
             current={site}
             onPick={(picked) => {
               // Changing site keeps the section being read.
-              window.location.hash = !picked ? ALL : tab === TABS[0] ? pathOf(picked.id) : `${pathOf(picked.id)}/${tab}`;
+              window.location.hash = !picked ? ALL : tab === TABS[0] ? pathOf(picked) : `${pathOf(picked)}/${tab}`;
             }}
           />
           {owner && (
@@ -94,7 +93,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
             site={site}
             tab={tab}
             tabs={tabs}
-            base={pathOf(site.id)}
+            base={pathOf(site)}
             period={period}
             onPeriod={setPeriod}
             load={(chosen, filters) => api.stats(site.id, chosen, filters)}
@@ -107,7 +106,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
             canAdd={owner}
             adding={owner && hash === NEW_SITE}
             // The new site opens on its own page, where the script to paste is waiting.
-            onAdded={(added) => props.onSitesChanged().then(() => void (window.location.hash = pathOf(added.id)))}
+            onAdded={(added) => props.onSitesChanged().then(() => void (window.location.hash = pathOf(added)))}
           />
         )}
       </div>

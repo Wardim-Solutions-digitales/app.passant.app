@@ -4,6 +4,7 @@ import type { Period, SiteInfo, SiteSummary } from '../shared/types';
 import { ApiError, api } from './api';
 import { fmt, t } from './i18n';
 import { Icon } from './icons';
+import { SORTS, type Sort, type SortBy, arrange, pathOf } from './order';
 import { Field, PageHead, Tiles, TimezoneSelect, localTimezone, refreshOf, usePolled } from './parts';
 
 /** Where the form to add a site opens, on top of this page: the bar's + leads here from anywhere. */
@@ -15,6 +16,15 @@ export function Overview(props: { period: Period; onPeriod: (period: Period) => 
   const { data, stale, failed } = usePolled(period, () => api.overview(period), refreshOf(period));
   const sites = data?.sites ?? [];
   const sum = (key: 'live' | 'visitors' | 'sessions' | 'pageviews' | 'events') => sites.reduce((total, s) => total + s[key], 0);
+  const [sort, setSort] = useState(storedSort);
+  const [search, setSearch] = useState('');
+  const pick = (next: Sort) => {
+    setSort(next);
+    storeSort(next);
+  };
+  const shown = arrange(sites, sort, search);
+  const sortLabel: Record<SortBy, string> = { name: t.sortName, visitors: t.visitors, sessions: t.visits, pageviews: t.pageviews, events: t.event };
+  const order = sort.by === 'name' ? (sort.desc ? t.orderZA : t.orderAZ) : sort.desc ? t.orderHigh : t.orderLow;
 
   return (
     <>
@@ -46,8 +56,29 @@ export function Overview(props: { period: Period; onPeriod: (period: Period) => 
               { label: t.event, value: fmt.int(sum('events')), key: true },
             ]}
           />
+          {sites.length > 1 && (
+            <div className="site-tools" role="search">
+              <input type="search" placeholder={t.searchSites} aria-label={t.searchSites} value={search} onChange={(e) => setSearch(e.target.value)} />
+              <label>
+                {t.sortBy}
+                <select
+                  value={sort.by}
+                  // A figure reads best from the highest; a name from A.
+                  onChange={(e) => pick({ by: e.target.value as SortBy, desc: e.target.value !== 'name' })}
+                >
+                  {SORTS.map((by) => (
+                    <option key={by} value={by}>{sortLabel[by]}</option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" title={t.reverseOrder} aria-label={`${order}, ${t.reverseOrder}`} onClick={() => pick({ ...sort, desc: !sort.desc })}>
+                {order}
+              </button>
+            </div>
+          )}
+          {shown.length === 0 && sites.length > 0 && <p className="center">{t.noSiteMatch(search.trim())}</p>}
           <ul className="sites">
-            {sites.map((summary) => (
+            {shown.map((summary) => (
               <li key={summary.site.id}>
                 <SiteCard summary={summary} />
               </li>
@@ -59,15 +90,38 @@ export function Overview(props: { period: Period; onPeriod: (period: Period) => 
   );
 }
 
+const KEY = 'passant_sort';
+
+/** The reader's last choice, kept in this browser like the theme. */
+function storedSort(): Sort {
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Sort> | null;
+    const by = SORTS.find((name) => name === stored?.by);
+    if (by) return { by, desc: stored?.desc === true };
+  } catch {
+    // Storage blocked or unreadable: the default below.
+  }
+  return { by: 'name', desc: false };
+}
+
+function storeSort(sort: Sort): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(sort));
+  } catch {
+    // Storage is blocked: the choice lasts until the page is closed.
+  }
+}
+
 function SiteCard({ summary }: { summary: SiteSummary }) {
   const max = Math.max(1, ...summary.series);
   const figures: Array<[string, number]> = [
     [t.visitors, summary.visitors],
     [t.visits, summary.sessions],
+    [t.pageviews, summary.pageviews],
     [t.event, summary.events],
   ];
   return (
-    <a className="card site" href={`#/site/${summary.site.id}`}>
+    <a className="card site" href={pathOf(summary.site)}>
       <span className="site-head">
         <strong>{summary.site.domain}</strong>
         {summary.live > 0 && (
