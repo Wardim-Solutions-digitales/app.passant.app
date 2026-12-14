@@ -23,9 +23,6 @@ applies migration `0004_api_keys.sql`.
 
 - The database gains a table (`api_keys`). `npm run deploy` applies the
   migration.
-
-### Changed
-
 - Visit rows (the `sessions` table, which holds the daily visitor id) are
   deleted after 13 months by the hourly task, once their day is folded into
   the daily totals. Daily totals are kept. No database change.
