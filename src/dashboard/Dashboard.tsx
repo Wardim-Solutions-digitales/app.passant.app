@@ -77,12 +77,23 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
                   {t.access}
                 </a>
               )}
+              {me.menuLink && (
+                <a href={me.menuLink.href}>
+                  <Icon name="card" />
+                  {me.menuLink.text}
+                </a>
+              )}
             </AccountMenu>
           </div>
         </div>
       </header>
 
       <div className="page">
+        {me.notice && (
+          <p className="notice alert" role="status">
+            {me.notice.text} <a href={me.notice.link.href}>{me.notice.link.text}</a>
+          </p>
+        )}
         {account ? (
           <Account email={me.user!.email} />
         ) : people ? (

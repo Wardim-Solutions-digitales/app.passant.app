@@ -42,20 +42,24 @@ export async function updateSite(c: AppContext): Promise<Response> {
   return c.json({ ok: true });
 }
 
-/** The site and everything counted for it. Cannot be undone. */
-export async function deleteSite(c: AppContext): Promise<Response> {
-  const site = await ownSite(c);
-  if (site instanceof Response) return site;
-  const db = c.env.DB;
+/** Delete a site and everything counted for it. The caller checks whose it is. */
+export async function eraseSite(db: D1Database, id: number): Promise<void> {
   // shortcut: every deleted row counts as a D1 write (100,000 a day on the free
   // plan), so a site with a very long history may need a quieter day; batch by
   // day if that ever bites. Isolates that cached the site (ingest.ts, one minute)
   // can still store a few visits under its id; they are never read.
   await db.batch(
     ['sessions', 'stats_daily', 'site_access', 'goals', 'sites'].map((table) =>
-      db.prepare(`DELETE FROM ${table} WHERE ${table === 'sites' ? 'id' : 'site_id'} = ?`).bind(site.id),
+      db.prepare(`DELETE FROM ${table} WHERE ${table === 'sites' ? 'id' : 'site_id'} = ?`).bind(id),
     ),
   );
+}
+
+/** The site and everything counted for it. Cannot be undone. */
+export async function deleteSite(c: AppContext): Promise<Response> {
+  const site = await ownSite(c);
+  if (site instanceof Response) return site;
+  await eraseSite(c.env.DB, site.id);
   return c.json({ ok: true });
 }
 

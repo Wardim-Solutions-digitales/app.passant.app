@@ -1,11 +1,10 @@
-import { type FormEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { Me } from '../shared/types';
-import { ApiError, api } from './api';
+import { api } from './api';
+import { AuthForm, SOURCE } from './AuthForm';
 import { Dashboard, onHashChange } from './Dashboard';
-import { Globe } from './Globe';
 import { t } from './i18n';
-import { Logo } from './Logo';
 import { Field, TimezoneSelect, localTimezone } from './parts';
 import { PublicSite } from './Public';
 
@@ -45,62 +44,9 @@ export function App() {
   return <Dashboard me={me} onSignOut={() => api.logout().then(refresh)} onSitesChanged={refresh} />;
 }
 
-const SOURCE = 'https://github.com/Wardim-Solutions-digitales/app.passant.app';
-
-/** Shared shell for the two forms: runs the action, shows its error. */
-function AuthForm(props: {
-  title: string;
-  intro?: string;
-  submit: string;
-  action: () => Promise<unknown>;
-  message: (error: ApiError) => string;
-  onDone: () => void;
-  children: ReactNode;
-}) {
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    props
-      .action()
-      .then(props.onDone)
-      .catch((e: unknown) => setError(e instanceof ApiError ? props.message(e) : t.error))
-      .finally(() => setBusy(false));
-  };
-
-  return (
-    <div className="auth">
-      <main className="auth-main">
-        <p className="wordmark"><Logo size={28} /> Passant</p>
-        <form onSubmit={onSubmit}>
-          <h1>{props.title}</h1>
-          {props.intro && <p className="muted">{props.intro}</p>}
-          {props.children}
-          <p role="alert" className="form-error">{error}</p>
-          <button type="submit" className="primary" disabled={busy}>{props.submit}</button>
-        </form>
-        <p className="auth-foot muted">
-          {t.openSource} · <a href={SOURCE}>{t.sourceCode}</a>
-        </p>
-      </main>
-      {/* What the product is, for whoever lands here from a shared link. */}
-      <aside className="auth-side night">
-        <Globe />
-        <div>
-          <p className="auth-claim">{t.claim}</p>
-          <ul className="auth-facts">
-            {t.facts.map((fact) => (
-              <li key={fact}>{fact}</li>
-            ))}
-          </ul>
-        </div>
-      </aside>
-    </div>
-  );
-}
+// Addresses an instance can give at build time, when it has such pages. A
+// self-hosted one has neither: its owner invites people and makes reset links.
+const { VITE_SIGN_UP_URL: SIGN_UP, VITE_FORGOT_URL: FORGOT } = import.meta.env as Record<string, string | undefined>;
 
 function Login({ onDone }: { onDone: () => void }) {
   const [email, setEmail] = useState('');
@@ -121,7 +67,12 @@ function Login({ onDone }: { onDone: () => void }) {
         <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </Field>
       <p className="muted forgot">
-        {t.forgotPassword} <a href={`${SOURCE}#forgotten-password`}>{t.forgotOwner}</a>
+        {FORGOT ? (
+          <a href={FORGOT}>{t.forgotLink}</a>
+        ) : (
+          <>{t.forgotPassword} <a href={`${SOURCE}#forgotten-password`}>{t.forgotOwner}</a></>
+        )}
+        {SIGN_UP && <> · <a href={SIGN_UP}>{t.createAccount}</a></>}
       </p>
     </AuthForm>
   );

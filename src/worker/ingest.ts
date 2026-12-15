@@ -88,6 +88,9 @@ const plain = (value: string) => value.replace(/["\\\u0000-\u001f]/g, '');
 
 export const normalizeDomain = (host: string) => clamp(host.trim().toLowerCase().replace(/^www\./, ''), MAX_FIELD);
 
+/** The domain in what someone typed: people paste full addresses, only the host is kept. */
+export const domainFrom = (typed: string) => normalizeDomain(typed.replace(/^https?:\/\//i, '').replace(/[/?#].*$/, ''));
+
 export function normalizePath(pathname: string): string {
   const trimmed = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   return clamp(plain(trimmed) || '/', MAX_PATH);

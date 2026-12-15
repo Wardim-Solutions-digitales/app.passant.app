@@ -156,6 +156,7 @@ function InviteForm({ sites, onCreated }: { sites: SiteInfo[]; onCreated: () => 
   // With a single site there is nothing to choose.
   const [picked, setPicked] = useState<number[]>(sites.length === 1 ? [sites[0]!.id] : []);
   const [link, setLink] = useState('');
+  const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -166,8 +167,9 @@ function InviteForm({ sites, onCreated }: { sites: SiteInfo[]; onCreated: () => 
     setLink('');
     api
       .invite({ email, role, sites: picked })
-      .then(({ token }) => {
+      .then(({ token, sent = false }) => {
         setLink(`${location.origin}/#/invite/${token}`);
+        setSent(sent);
         setEmail('');
         onCreated();
       })
@@ -194,7 +196,7 @@ function InviteForm({ sites, onCreated }: { sites: SiteInfo[]; onCreated: () => 
       </form>
       {link && (
         <div className="invite-link" role="status">
-          <p>{t.inviteLinkNote}</p>
+          <p>{sent ? t.inviteSentNote : t.inviteLinkNote}</p>
           <Snippet code={link} />
         </div>
       )}

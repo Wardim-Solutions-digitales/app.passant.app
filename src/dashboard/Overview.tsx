@@ -168,6 +168,9 @@ function SiteCard({ summary }: { summary: SiteSummary }) {
   );
 }
 
+// Where to write when a domain is already taken, if the instance gives an address at build time.
+const HELP = (import.meta.env as Record<string, string | undefined>).VITE_HELP_EMAIL;
+
 function AddSite({ onAdded }: { onAdded: (site: SiteInfo) => void }) {
   const [domain, setDomain] = useState('');
   const [timezone, setTimezone] = useState(localTimezone);
@@ -181,9 +184,10 @@ function AddSite({ onAdded }: { onAdded: (site: SiteInfo) => void }) {
     api
       .addSite({ domain, timezone })
       .then(({ site }) => onAdded(site))
-      .catch((e: unknown) =>
-        setError((e instanceof ApiError && (t as unknown as Record<string, string>)[`invalid_${e.code}`]) || t.error),
-      )
+      .catch((e: unknown) => {
+        const message = (e instanceof ApiError && ((t as unknown as Record<string, string>)[`invalid_${e.code}`] || e.detail)) || t.error;
+        setError(HELP && e instanceof ApiError && e.code === 'domain_taken' ? `${message} ${t.askHelp(HELP)}` : message);
+      })
       .finally(() => setBusy(false));
   };
 

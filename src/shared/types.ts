@@ -14,6 +14,15 @@ export interface Me {
   user: { email: string; role: Role } | null;
   /** The sites this user may read. */
   sites: SiteInfo[];
+  /** One more entry in the account menu, for an instance that has a page of its own. This server never sends it. */
+  menuLink?: Link;
+  /** Something to tell this person at the top of every page. This server never sends it. */
+  notice?: { text: string; link: Link };
+}
+
+export interface Link {
+  text: string;
+  href: string;
 }
 
 /** An owner reads every site and manages access; a viewer reads the sites they were given. */

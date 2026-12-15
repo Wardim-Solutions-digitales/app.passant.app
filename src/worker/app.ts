@@ -8,7 +8,7 @@ import { apiAllDays, apiBreakdowns, apiDays, apiSites, createKey, deleteKey, lis
 import { MAY_READ, acceptInvite, acceptReset, cancelInvite, createInvite, createReset, listPeople, owner, readInvite, readReset, removePerson, updatePerson } from './access';
 import { type AppEnv, DOMAIN, changePassword, currentUser, login, setup, signOut, text } from './auth';
 import { createGoal, deleteGoal, listGoals, updateGoal } from './goals';
-import { collect, normalizeDomain } from './ingest';
+import { collect, domainFrom } from './ingest';
 import { mcp } from './mcp';
 import { deleteSite, filtersFrom, readShared, shareSite, sharedFigures, unshareSite, updateSite } from './sites';
 import { GOALS, type SiteRow, getOrigins, getOverview, getStats } from './stats';
@@ -71,8 +71,7 @@ app.post('/api/sites', async (c) => {
   if (who instanceof Response) return who;
 
   const body = (await c.req.json().catch(() => ({}))) as { domain?: unknown; timezone?: unknown };
-  // People paste full addresses; keep only the host.
-  const domain = normalizeDomain(text(body.domain).replace(/^https?:\/\//i, '').replace(/[/?#].*$/, ''));
+  const domain = domainFrom(text(body.domain));
   const timezone = text(body.timezone);
   if (!DOMAIN.test(domain)) return c.json({ error: 'domain' }, 400);
   if (!isTimezone(timezone)) return c.json({ error: 'timezone' }, 400);

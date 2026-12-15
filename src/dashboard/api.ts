@@ -5,19 +5,21 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
+    /** A sentence for the person, when the server sends one. */
+    public detail?: string,
   ) {
     super(code);
   }
 }
 
-async function request<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
+export async function request<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   const response = await fetch(path, {
     method,
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const data = (await response.json().catch(() => ({}))) as { error?: string };
-  if (!response.ok) throw new ApiError(response.status, data.error ?? 'error');
+  const data = (await response.json().catch(() => ({}))) as { error?: string; detail?: string };
+  if (!response.ok) throw new ApiError(response.status, data.error ?? 'error', data.detail);
   return data as T;
 }
 
@@ -49,7 +51,7 @@ export const api = {
   keys: () => request<{ keys: ApiKey[] }>('/api/keys'),
   createKey: (name: string) => request<{ key: string }>('/api/keys', { name }),
   deleteKey: (id: number) => request<{ ok: true }>(`/api/keys/${id}`, undefined, 'DELETE'),
-  invite: (input: { email: string; role: Role; sites: number[] }) => request<{ token: string }>('/api/invites', input),
+  invite: (input: { email: string; role: Role; sites: number[] }) => request<{ token: string; sent?: boolean }>('/api/invites', input),
   cancelInvite: (email: string) => request<{ ok: true }>('/api/invites', { email }, 'DELETE'),
   updatePerson: (id: number, sites: number[]) => request<{ ok: true }>(`/api/people/${id}`, { sites }, 'PUT'),
   removePerson: (id: number) => request<{ ok: true }>(`/api/people/${id}`, undefined, 'DELETE'),

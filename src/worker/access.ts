@@ -93,8 +93,6 @@ export async function createInvite(c: AppContext): Promise<Response> {
   if (await db.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first()) return c.json({ error: 'email_taken' }, 409);
 
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
-  // shortcut: one open invitation per address on the whole instance, which is
-  // right for one organisation; scope it by organisation before SaaS mode.
   await db
     .prepare('INSERT OR REPLACE INTO invites (token_hash, org_id, email, role, sites, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(await sha256(token), who.org, email, role, JSON.stringify(sites), nowSeconds() + INVITE_TTL)
