@@ -7,6 +7,8 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-15
+
 Calls and e-mails counted without code, the rate of each source, and a word
 when a site goes quiet. No database change, and nothing to paste again: the
 script on your sites updates itself.
@@ -255,7 +257,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.4.2...v0.5.0
