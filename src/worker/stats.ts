@@ -261,7 +261,8 @@ export async function getDays(db: D1Database, site: SiteRow, range: Range, now: 
 /** The closed days of several sites, in one request: one statement per site. */
 export async function getDaysOfSites(db: D1Database, sites: Array<SiteRow & { firstDay: string | null }>, range: Range, now: number) {
   if (sites.length === 0) return [];
-  // shortcut: one statement per site keeps under D1's 50 queries per request on the free plan up to about 45 sites; page by domain past that.
+  // One statement per site in one batch, which D1 counts as a single query.
+  // shortcut: one round trip for every site and the whole range; page by domain if it gets slow.
   const results = await db.batch<Record<string, unknown>>(sites.map((site) => db.prepare(DAY_ROWS).bind(site.id, range.from, range.to, site.rolled_day)));
   return sites.map((site, i) => ({ domain: site.domain, timezone: site.timezone, firstDay: site.firstDay, days: toDays(site, site.firstDay, results[i]!.results, range, now) }));
 }
@@ -314,7 +315,7 @@ export async function getOverview(db: D1Database, userId: number, period: Period
   const hourly = step === 'hour';
   const ranges = sites.map((site) => resolvePeriod(period, site.timezone, now));
   // One statement per site in one batch, which D1 counts as a single query.
-  // shortcut: not measured beyond thirty sites; page this list if it gets slow.
+  // shortcut: tested with fifty sites; page this list if it gets slow.
   const pieces = await db.batch<{ k: string; t: string; visitors: number; sessions: number; pageviews: number }>(
     sites.map((site, i) =>
       db.prepare(summary(hourly)).bind(site.id, ranges[i]!.from, ranges[i]!.to, site.rolled_day, shiftDay(ranges[i]!.to, -1), now - 300),

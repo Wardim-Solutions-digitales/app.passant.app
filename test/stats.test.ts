@@ -5,7 +5,7 @@ import { createExecutionContext, createScheduledController, waitOnExecutionConte
 
 import { runCron } from '../src/worker/cron';
 import worker from '../src/worker/index';
-import { getStats, pruneSessions, rollup } from '../src/worker/stats';
+import { getOverview, getStats, pruneSessions, rollup } from '../src/worker/stats';
 import { CHROME, IPHONE, OWNER, type Site, call, hit, metered, seedSite, sessionsOf, setup } from './helpers';
 
 const at = (iso: string) => Date.parse(iso) / 1000;
@@ -225,6 +225,23 @@ describe('daily rollup of many sites', () => {
     // The Workers free plan allows 50 D1 queries per invocation.
     expect(cost.queries).toBeLessThanOrEqual(5);
     for (const site of sites) expect((await siteRow(site)).rolled_day).toBe('2026-03-10');
+  });
+
+  it('reads fifty sites on the page of all sites in one query', async () => {
+    const user = await env.DB.prepare("INSERT INTO users (email, password, created_at) VALUES ('fifty@example.com', 'x', 0) RETURNING id").first<{ id: number }>();
+    for (let i = 0; i < 50; i += 1) {
+      const site = await seedSite();
+      await env.DB.prepare("INSERT INTO memberships (user_id, org_id, role) SELECT ?, org_id, 'owner' FROM sites WHERE id = ?").bind(user!.id, site.id).run();
+      await hit(site, { ...A, at: '2026-03-10T10:00:00Z' });
+    }
+    const { db, cost } = metered(env.DB);
+
+    const overview = await getOverview(db, user!.id, '7d', at('2026-03-10T12:00:00Z'));
+
+    expect(overview.sites).toHaveLength(50);
+    expect(overview.sites.every((summary) => summary.visitors === 1)).toBe(true);
+    // The Workers free plan allows 50 D1 queries per invocation; a batch counts as one.
+    expect(cost.queries).toBeLessThanOrEqual(2);
   });
 
   it('takes a long backlog over several runs, oldest days first', async () => {
