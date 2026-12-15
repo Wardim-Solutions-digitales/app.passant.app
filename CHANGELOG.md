@@ -7,6 +7,17 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-15
+
+### Security
+
+- The session of someone removed could open the account of the next person
+  invited, for up to 30 days: SQLite gives the number of a deleted row to the next
+  one, and a session was only that number and a counter starting at 1. Accounts now
+  start at a random counter. People who were invited are signed out once when you
+  update, which also closes any session left over from before. Versions 0.4.0 to
+  0.6.1 are affected.
+
 ## [0.6.1] - 2026-12-15
 
 ### Fixed
@@ -282,7 +293,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.2...v0.5.3
