@@ -126,7 +126,7 @@ describe('comparing with the period before', () => {
 
     const stats = await getStats(env.DB, await siteRow(site), '30d', NOW);
     expect(stats.totals).toMatchObject({ visitors: 1, sessions: 1, pageviews: 1 });
-    expect(stats.previous).toEqual({ from: '2026-01-15', to: '2026-02-13', visitors: 1, sessions: 1, pageviews: 2, events: 1 });
+    expect(stats.previous).toEqual({ from: '2026-01-15', to: '2026-02-13', visitors: 1, sessions: 1, pageviews: 2, events: 1, goals: 0 });
   });
 
   it('gives nothing to compare with when the history starts later', async () => {

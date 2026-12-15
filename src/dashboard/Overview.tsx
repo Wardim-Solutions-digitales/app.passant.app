@@ -22,8 +22,9 @@ export function Overview(props: { period: Period; onPeriod: (period: Period) => 
     setSort(next);
     storeSort(next);
   };
+  const withGoals = sites.filter((s) => s.goals !== null);
   const shown = arrange(sites, sort, search);
-  const sortLabel: Record<SortBy, string> = { name: t.sortName, visitors: t.visitors, sessions: t.visits, pageviews: t.pageviews, events: t.event };
+  const sortLabel: Record<SortBy, string> = { name: t.sortName, visitors: t.visitors, sessions: t.visits, pageviews: t.pageviews, goals: t.goal, events: t.event };
   const order = sort.by === 'name' ? (sort.desc ? t.orderZA : t.orderAZ) : sort.desc ? t.orderHigh : t.orderLow;
 
   return (
@@ -53,7 +54,14 @@ export function Overview(props: { period: Period; onPeriod: (period: Period) => 
               { label: t.visitors, value: fmt.int(sum('visitors')), note: period === 'today' ? undefined : t.visitorsNote },
               { label: t.visits, value: fmt.int(sum('sessions')) },
               { label: t.pageviews, value: fmt.int(sum('pageviews')) },
-              { label: t.event, value: fmt.int(sum('events')), key: true },
+              withGoals.length > 0
+                ? {
+                    label: t.goal,
+                    value: fmt.int(withGoals.reduce((total, s) => total + s.goals!, 0)),
+                    note: withGoals.length < sites.length ? `${t.goalsNote} ${t.goalsSitesNote(withGoals.length)}` : t.goalsNote,
+                    key: true,
+                  }
+                : { label: t.event, value: fmt.int(sum('events')), key: true },
             ]}
           />
           {sites.length > 1 && (
@@ -66,7 +74,7 @@ export function Overview(props: { period: Period; onPeriod: (period: Period) => 
                   // A figure reads best from the highest; a name from A.
                   onChange={(e) => pick({ by: e.target.value as SortBy, desc: e.target.value !== 'name' })}
                 >
-                  {SORTS.map((by) => (
+                  {SORTS.filter((by) => by !== 'goals' || withGoals.length > 0 || sort.by === by).map((by) => (
                     <option key={by} value={by}>{sortLabel[by]}</option>
                   ))}
                 </select>
@@ -118,7 +126,7 @@ function SiteCard({ summary }: { summary: SiteSummary }) {
     [t.visitors, summary.visitors],
     [t.visits, summary.sessions],
     [t.pageviews, summary.pageviews],
-    [t.event, summary.events],
+    summary.goals === null ? [t.event, summary.events] : [t.goal, summary.goals],
   ];
   return (
     <a className="card site" href={pathOf(summary.site)}>

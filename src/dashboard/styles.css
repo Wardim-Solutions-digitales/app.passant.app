@@ -166,7 +166,7 @@ a.wordmark { text-decoration: none; }
   .switch-panel { top: 3.75rem; left: 1rem; right: 1rem; width: auto; }
 }
 .page { padding-block: 1.75rem 3rem; }
-main { display: grid; gap: 1rem; }
+main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .top { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: end; justify-content: space-between; margin-bottom: 1.25rem; }
 .top-end { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; min-width: 0; }
 .add-link { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 1rem 0.45rem 0.75rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-weight: 600; text-decoration: none; white-space: nowrap; transition: border-color 0.15s; }
@@ -318,9 +318,11 @@ table.full tbody tr:hover > * { background: var(--series-soft); }
 /* Three tables side by side, or a phone: the visitors and their weight are enough. */
 table.narrow :is(th, td):nth-child(3) { display: none; }
 @media (max-width: 40rem) {
-  table.full:not(.events) :is(th, td):nth-child(3) { display: none; }
-  table.full thead th { width: 4.2rem; }
-  table.full thead th.weight { width: 5.2rem; }
+  table.full :is(th, td):nth-child(3) { display: none; }
+  table.full thead th:not(:first-child) { width: 4.2rem; }
+  table.full thead th.weight:not(:first-child) { width: 5.2rem; }
+  /* An action is read by its full name. */
+  table.events .name { white-space: normal; overflow-wrap: anywhere; }
 }
 .name { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty { padding: 0.5rem 0; }
@@ -332,6 +334,8 @@ button.name[aria-pressed='true'] { font-weight: 650; }
 .chip { max-width: 100%; padding: 0.25rem 0.75rem; border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip:hover { border-color: var(--text); }
 .filters + .notice { margin: 0 0 1rem; }
+.invite .filters { margin: 0; }
+.chip[aria-pressed='true'] { border-color: var(--text); font-weight: 600; }
 
 .snippet { display: flex; gap: 0.5rem; align-items: center; }
 .snippet code { flex: 1; overflow-x: auto; white-space: nowrap; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--page); font-size: 0.85rem; }

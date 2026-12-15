@@ -97,7 +97,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
             period={period}
             onPeriod={setPeriod}
             load={(chosen, filters) => api.stats(site.id, chosen, filters)}
-            settings={owner && <SiteSettings site={site} onChanged={props.onSitesChanged} />}
+            settings={(onGoals) => owner && <SiteSettings site={site} onChanged={props.onSitesChanged} onGoals={onGoals} />}
           />
         ) : (
           <Overview

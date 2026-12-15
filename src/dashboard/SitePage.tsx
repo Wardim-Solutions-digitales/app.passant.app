@@ -1,7 +1,7 @@
 import { type ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { toCsv } from '../shared/csv';
-import { DIMENSIONS, type Dimension, type Filters, type Period, type SiteInfo, type Stats } from '../shared/types';
+import { DIMENSIONS, type Dimension, type Filters, type GoalFigures, type Period, type SiteInfo, type Stats } from '../shared/types';
 import { Chart } from './Chart';
 import { Globe, type Mark } from './Globe';
 import { fmt, t } from './i18n';
@@ -31,14 +31,16 @@ export function SitePage(props: {
   period: Period;
   onPeriod: (period: Period) => void;
   load: (period: Period, filters: Filters) => Promise<Stats>;
-  settings?: ReactNode;
+  /** Told what to call when the goals change, for the figures to follow. */
+  settings?: (onGoals: () => void) => ReactNode;
 }) {
   const { site, tab, period, base } = props;
   // Kept while the reader changes section or period; a new site starts without any.
   const [filters, setFilters] = useState<Filters>({});
   const filtered = Object.keys(filters).length > 0;
+  const [goalsVersion, setGoalsVersion] = useState(0);
   const { data, stale, failed } = usePolled(
-    `${site.id}/${period}/${JSON.stringify(filters)}`,
+    `${site.id}/${period}/${JSON.stringify(filters)}/${goalsVersion}`,
     () => props.load(period, filters),
     refreshOf(period, filtered),
   );
@@ -60,7 +62,7 @@ export function SitePage(props: {
       {failed && <p role="alert" className="form-error">{t.error}</p>}
 
       {tab === 'settings' ? (
-        <main key={tab} className="panel">{props.settings}</main>
+        <main key={tab} className="panel">{props.settings?.(() => setGoalsVersion((version) => version + 1))}</main>
       ) : data ? (
         // Keyed by section: a new section fades in, a refresh of the figures does not.
         <main key={tab} className={stale ? 'panel stale' : 'panel'} aria-busy={stale}>
@@ -77,7 +79,17 @@ export function SitePage(props: {
           )}
           {tab === 'events' && (
             <>
+              {data.goals.length > 0 && (
+                <section className="card">
+                  <h2>{t.goal}</h2>
+                  <p className="muted">{t.goalsNote}</p>
+                  <Rows stats={data} dim="goal" full />
+                </section>
+              )}
               <Detail stats={data} dims={['event']} />
+              {data.goals.length === 0 && data.events > 0 && props.tabs.includes('settings') && (
+                <p className="notice">{t.goalsInvite} <a href={hrefOf(base, 'settings')}>{t.goalsChoose}</a></p>
+              )}
               <section className="card">
                 <h2>{t.eventsTitle}</h2>
                 <p className="muted">{t.eventsHint}</p>
@@ -158,6 +170,7 @@ function Headline({ stats }: { stats: Stats }) {
     [t.visitDuration, sessions ? fmt.duration(duration / sessions) : '–'],
   ];
   const named = stats.breakdowns.event.slice(0, 3).map((row) => `${row.val} ${fmt.int(row.pageviews)}`);
+  const reached = stats.goals.reduce((sum, goal) => sum + goal.visitors, 0);
   const before = stats.previous;
   const change = (now: number, then: number | undefined) => {
     if (then === undefined || (then === 0 && now === 0)) return null;
@@ -170,7 +183,16 @@ function Headline({ stats }: { stats: Stats }) {
           { label: t.visitors, value: fmt.int(visitors), change: change(visitors, before?.visitors), note: stats.from === stats.to ? undefined : t.visitorsNote },
           { label: t.visits, value: fmt.int(sessions), change: change(sessions, before?.sessions) },
           { label: t.pageviews, value: fmt.int(pageviews), change: change(pageviews, before?.pageviews) },
-          { label: t.event, value: fmt.int(stats.events), change: change(stats.events, before?.events), sub: named.join(' · ') || t.noneYet, key: true },
+          stats.goals.length > 0
+            ? {
+                label: t.goal,
+                value: fmt.int(reached),
+                note: t.goalsNote,
+                change: change(reached, before?.goals),
+                sub: stats.goals.slice(0, 3).map((goal) => `${goal.name} ${fmt.int(goal.visitors)}`).join(' · '),
+                key: true,
+              }
+            : { label: t.event, value: fmt.int(stats.events), change: change(stats.events, before?.events), sub: named.join(' · ') || t.noneYet, key: true },
         ]}
       />
       {stats.from !== stats.to && (
@@ -190,9 +212,13 @@ function Headline({ stats }: { stats: Stats }) {
   );
 }
 
-// What the overview shows of each section, and where "See all" leads. Events
-// sit next to the pages: they are what the site is there for, not a detail.
-const SUMMARY: Array<[Dimension, Tab]> = [
+/** A table of the page: the values of a dimension, or the goals. */
+type Table = Dimension | 'goal';
+
+// What the overview shows of each section, and where "See all" leads. Events,
+// or the goals when there are any, sit next to the pages: they are what the
+// site is there for, not a detail.
+const SUMMARY: Array<[Table, Tab]> = [
   ['page', 'pages'],
   ['event', 'events'],
   ['referrer', 'sources'],
@@ -210,7 +236,7 @@ function OverviewTab({ base, canSetUp, stats }: { base: string; canSetUp: boolea
       )}
       <Chart series={stats.series} step={stats.step} />
       <div className="cards">
-        {SUMMARY.map(([dim, tab]) => (
+        {SUMMARY.map(([dim, tab]): [Table, Tab] => [dim === 'event' && stats.goals.length > 0 ? 'goal' : dim, tab]).map(([dim, tab]) => (
           <section key={dim} className="card">
             <div className="card-head">
               <h2>{t[dim]}</h2>
@@ -277,16 +303,18 @@ function Detail({ stats, dims, narrow }: { stats: Stats; dims: Dimension[]; narr
 }
 
 /** One table. In full, it adds the weight of each row in the period. */
-function Rows(props: { stats: Stats; dim: Dimension; limit?: number; full?: boolean; narrow?: boolean }) {
+function Rows(props: { stats: Stats; dim: Table; limit?: number; full?: boolean; narrow?: boolean }) {
   const { stats, dim, limit, full } = props;
-  const all = stats.breakdowns[dim];
+  // A goal filters on what it looks for: the event, or the page.
+  const all =
+    dim === 'goal'
+      ? stats.goals.map((goal: GoalFigures) => ({ key: String(goal.id), on: goal.kind as Dimension, val: goal.target, label: goal.name, visitors: goal.visitors, times: goal.count }))
+      : stats.breakdowns[dim].map((row) => ({ key: row.val, on: dim, val: row.val, label: rowLabel(dim, row.val), visitors: row.visitors, times: row.pageviews }));
   const rows = limit ? all.slice(0, limit) : all;
   const max = Math.max(1, ...rows.map((row) => row.visitors));
-  const isEvent = dim === 'event';
+  // Actions: how many times they happened, and their share of the visitors read as a conversion rate.
+  const isEvent = dim === 'event' || dim === 'goal';
   const { filters, toggle } = useContext(FilterContext);
-  // Events are weighed as a conversion rate: times it happened, per visit.
-  const weight = (row: (typeof rows)[number]) =>
-    isEvent ? row.pageviews / stats.totals.sessions : row.visitors / stats.totals.visitors;
   if (rows.length === 0) return <p className="muted empty">{isEvent ? t.noneYet : t.noData}</p>;
   return (
     <>
@@ -306,22 +334,22 @@ function Rows(props: { stats: Stats; dim: Dimension; limit?: number; full?: bool
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.val}>
+            <tr key={row.key}>
               <th scope="row">
                 <span className="share" style={{ width: `${(row.visitors / max) * 100}%` }} aria-hidden="true" />
                 <button
                   type="button"
                   className="name"
-                  aria-pressed={filters[dim] === row.val}
-                  title={t.filterOn(rowLabel(dim, row.val))}
-                  onClick={() => toggle(dim, row.val)}
+                  aria-pressed={filters[row.on] === row.val}
+                  title={t.filterOn(row.label)}
+                  onClick={() => toggle(row.on, row.val)}
                 >
-                  {rowLabel(dim, row.val)}
+                  {row.label}
                 </button>
               </th>
               <td>{fmt.int(row.visitors)}</td>
-              <td>{fmt.int(row.pageviews)}</td>
-              {full && <td className="weight">{fmt.pct(weight(row))}</td>}
+              <td>{fmt.int(row.times)}</td>
+              {full && <td className="weight">{stats.totals.visitors > 0 ? (isEvent ? fmt.rate : fmt.pct)(row.visitors / stats.totals.visitors) : '–'}</td>}
             </tr>
           ))}
         </tbody>

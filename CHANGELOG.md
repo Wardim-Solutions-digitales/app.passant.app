@@ -7,6 +7,31 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+Goals: say which events and pages matter. Database change: `npm run deploy`
+applies migration `0005_goals.sql`.
+
+### Added
+
+- Goals, set by owners in a site's Settings: a readable name for an event or a
+  page, up to twenty per site. Events already received are offered to pick.
+- Goals come first on a site's overview and Events tab, on its card in All
+  sites, for viewers, on the public link and in the CSV export. A site without
+  goals keeps showing its events. Past days are counted too.
+- All sites can be sorted by goals.
+
+### Changed
+
+- The conversion rate of an event is now the visitors who sent it out of all
+  the visitors. It was the number of times out of the visits, which counted a
+  form sent twice as two. Rates show one decimal.
+- The database gains a table (`goals`). `npm run deploy` applies the migration.
+- On phones, the tables leave their room to the names: events no longer show
+  the number of times there, which the overview still gives.
+
+### Fixed
+
+- A site's Settings no longer overflow the width of a phone.
+
 ## [0.5.1] - 2026-12-14
 
 ### Added

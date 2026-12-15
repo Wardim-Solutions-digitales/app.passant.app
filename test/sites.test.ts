@@ -106,6 +106,7 @@ describe('overview of every site', () => {
         sessions: 2,
         pageviews: 3,
         events: 1,
+        goals: null,
         series: [0, 0, 0, 0, 0, 1, 1],
       },
       {
@@ -115,6 +116,7 @@ describe('overview of every site', () => {
         sessions: 1,
         pageviews: 1,
         events: 2,
+        goals: null,
         series: [0, 0, 0, 0, 0, 0, 1],
       },
     ]);

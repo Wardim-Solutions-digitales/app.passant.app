@@ -18,6 +18,7 @@ function stats(): Stats {
     live: 0,
     totals: metrics(5),
     events: 1,
+    goals: [{ id: 1, name: 'Quote requests', kind: 'event', target: 'quote', visitors: 1, count: 2 }],
     filters: {},
     filteredFrom: null,
     step: 'day',
@@ -41,6 +42,7 @@ describe('the CSV export', () => {
     expect(lines()).toContain('day,2026-03-10,5,,10,,');
     expect(lines()).toContain('page,/pricing,3,3,6,0,60');
     expect(lines()).toContain('event,quote,1,1,2,0,60');
+    expect(lines()).toContain('goal,Quote requests,1,,2,,');
   });
 
   it('quotes commas and quotes, and keeps a spreadsheet from running what a visitor typed', () => {

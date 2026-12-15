@@ -88,10 +88,13 @@ const plain = (value: string) => value.replace(/["\\\u0000-\u001f]/g, '');
 
 export const normalizeDomain = (host: string) => clamp(host.trim().toLowerCase().replace(/^www\./, ''), MAX_FIELD);
 
-function normalizePath(pathname: string): string {
+export function normalizePath(pathname: string): string {
   const trimmed = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   return clamp(plain(trimmed) || '/', MAX_PATH);
 }
+
+/** An event's name as it is stored; '' if nothing is left of it. */
+export const normalizeEvent = (name: string) => clamp(plain(name).trim(), MAX_TAG);
 
 /** Only the referring host is kept: full URLs carry search terms and tokens. */
 function referrerHost(referrer: unknown, siteDomain: string): string {
@@ -150,7 +153,7 @@ export async function collect(db: D1Database, request: Request, nowMs: number): 
   const local = localParts(site.timezone, now);
   const { browser, os, device } = parseUa(userAgent);
   const isPageview = typeof payload.n !== 'string' || payload.n === '' || payload.n === 'pageview';
-  const name = isPageview ? '' : clamp(plain(String(payload.n)).trim(), MAX_TAG) || 'event';
+  const name = isPageview ? '' : normalizeEvent(String(payload.n)) || 'event';
   const utm = (key: string) => clamp(url.searchParams.get(key) ?? '', MAX_TAG);
   const country = (request.cf?.country as string | undefined) ?? '';
 

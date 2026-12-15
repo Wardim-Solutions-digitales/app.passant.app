@@ -2,8 +2,9 @@ import { DIMENSIONS, type Metrics, type Stats } from './types';
 
 /**
  * A site's figures for one period as CSV, built in the browser from the answer
- * already on screen: the totals, one line per point of the chart, then every
- * row of every table. For events, `pageviews` is the number of times sent.
+ * already on screen: the totals, one line per point of the chart, the goals,
+ * then every row of every table. For events and goals, `pageviews` is the
+ * number of times.
  */
 export function toCsv(stats: Stats): string {
   const line = (section: string, value: string, m: Partial<Metrics>) =>
@@ -12,6 +13,7 @@ export function toCsv(stats: Stats): string {
     'section,value,visitors,visits,pageviews,bounces,duration_seconds',
     line('total', `${stats.from}/${stats.to}`, stats.totals),
     ...stats.series.map((point) => line(stats.step, point.t, point)),
+    ...stats.goals.map((goal) => line('goal', goal.name, { visitors: goal.visitors, pageviews: goal.count })),
     ...DIMENSIONS.flatMap((dim) => stats.breakdowns[dim].map((row) => line(dim, row.val, row))),
   ]
     .map((text) => `${text}\r\n`)

@@ -13,6 +13,7 @@ event table.
 |---|---|---|
 | `sessions` | One row per visit: entry and exit page, source, UTM, country, device, page and event counts (JSON). | 1 row per event |
 | `stats_daily` | Closed days, one row per dimension value. | Once per site per day, by the cron |
+| `goals` | What a site should bring in: a name, and the event or the page it looks for. | Rarely |
 | `sites`, `orgs`, `users`, `memberships`, `site_access`, `invites` | Configuration. Every table carries `org_id` or hangs off one that does. | Rarely |
 
 Why this shape:
@@ -76,11 +77,18 @@ before and after the fold.
 
 Pageviews are attributed to the day and hour their session started.
 
+Goals are never stored as figures. The site's row is read with its goals, and
+their counts come out of the same single query as the tables, from the `event`
+and `page` rows. They count visitors rather than visits because days imported
+from another tool have no visit count for events.
+
+Once a day is folded, its sessions are kept for 13 months, for the filters,
+then deleted by the same cron. The daily totals stay.
+
 ## Limits to know
 
-- `sessions` grows forever. At roughly 250 bytes per session, the 500 MB free
-  database holds about two million sessions. A retention setting comes with
-  SaaS mode.
+- At roughly 250 bytes per session, the 500 MB free database holds about two
+  million sessions, so about 150,000 visits a month over the 13 months kept.
 - The Workers free plan allows 100,000 requests per day; each event is one
   request. Static assets (dashboard, tracker script) do not count.
 - After 100 pageviews in one session, further pages are still counted in the
@@ -104,7 +112,7 @@ authenticated:
 A script that omits `Origin` and rotates addresses can still spend the daily
 write quota. Nothing short of authentication stops that, and a tracker cannot
 authenticate. Session rows are kept after the daily rollup because filters
-read them; a retention period comes with SaaS mode.
+read them, and deleted after 13 months.
 
 People join by invitation. An owner creates a link for an email address, a
 role and, for a viewer, a list of sites; the link holds a 256-bit random token

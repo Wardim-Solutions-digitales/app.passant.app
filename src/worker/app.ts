@@ -7,9 +7,10 @@ import { DIMENSIONS, type Me, PERIODS, type Period, type Role, type SiteInfo } f
 import { apiAllDays, apiBreakdowns, apiDays, apiSites, createKey, deleteKey, listKeys } from './api';
 import { MAY_READ, acceptInvite, acceptReset, cancelInvite, createInvite, createReset, listPeople, owner, readInvite, readReset, removePerson, updatePerson } from './access';
 import { type AppEnv, DOMAIN, changePassword, currentUser, login, setup, signOut, text } from './auth';
+import { createGoal, deleteGoal, listGoals, updateGoal } from './goals';
 import { collect, normalizeDomain } from './ingest';
 import { deleteSite, filtersFrom, readShared, shareSite, sharedStats, unshareSite, updateSite } from './sites';
-import { type SiteRow, getOverview, getStats } from './stats';
+import { GOALS, type SiteRow, getOverview, getStats } from './stats';
 import { isTimezone } from './time';
 
 export const app = new Hono<AppEnv>();
@@ -108,7 +109,7 @@ app.get('/api/sites/:id/stats', async (c) => {
 
   // The only way to a site: the user must own its organisation, or have been given it.
   const site = await c.env.DB.prepare(
-    `SELECT s.id, s.domain, s.timezone, s.rolled_day FROM sites s
+    `SELECT s.id, s.domain, s.timezone, s.rolled_day, ${GOALS} FROM sites s
      JOIN memberships m ON m.org_id = s.org_id
      WHERE s.id = ? AND m.user_id = ? AND ${MAY_READ}`,
   )
@@ -128,6 +129,10 @@ app.put('/api/sites/:id', updateSite);
 app.delete('/api/sites/:id', deleteSite);
 app.put('/api/sites/:id/share', shareSite);
 app.delete('/api/sites/:id/share', unshareSite);
+app.get('/api/sites/:id/goals', listGoals);
+app.post('/api/sites/:id/goals', createGoal);
+app.put('/api/sites/:id/goals/:goal', updateGoal);
+app.delete('/api/sites/:id/goals/:goal', deleteGoal);
 // What a public link opens, for anyone who holds it. The token travels in the body.
 app.post('/api/share/site', readShared);
 app.post('/api/share/stats', sharedStats);

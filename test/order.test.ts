@@ -10,6 +10,7 @@ const summary = (id: number, domain: string, visitors: number, events = 0): Site
   sessions: visitors,
   pageviews: visitors * 2,
   events,
+  goals: null,
   series: [],
 });
 
@@ -26,6 +27,11 @@ describe('arrange', () => {
     expect(domains(arrange(list, { by: 'visitors', desc: true }, ''))).toEqual(['boulangerie-martin.example', 'atelier.example', 'garage-lambert.example']);
     expect(domains(arrange(list, { by: 'visitors', desc: false }, ''))).toEqual(['atelier.example', 'garage-lambert.example', 'boulangerie-martin.example']);
     expect(domains(arrange(list, { by: 'events', desc: true }, ''))).toEqual(['atelier.example', 'garage-lambert.example', 'boulangerie-martin.example']);
+  });
+
+  it('sorts by goals, the sites without any after those at zero', () => {
+    const goals = [{ ...list[0]!, goals: null }, { ...list[1]!, goals: 0 }, { ...list[2]!, goals: 3 }];
+    expect(domains(arrange(goals, { by: 'goals', desc: true }, ''))).toEqual(['atelier.example', 'boulangerie-martin.example', 'garage-lambert.example']);
   });
 
   it('keeps the sites whose name holds the search, whatever the case', () => {

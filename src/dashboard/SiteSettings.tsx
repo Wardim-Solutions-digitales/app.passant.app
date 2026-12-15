@@ -1,12 +1,12 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 
-import type { SiteInfo } from '../shared/types';
-import { api } from './api';
-import { t } from './i18n';
+import { GOAL_KINDS, type Goal, type GoalInput, type GoalKind, type SiteInfo } from '../shared/types';
+import { ApiError, api } from './api';
+import { fmt, t } from './i18n';
 import { Field, Snippet, TimezoneSelect } from './parts';
 
-/** The settings section of a site, for owners: the script, the time zone, the public link, deletion. */
-export function SiteSettings({ site, onChanged }: { site: SiteInfo; onChanged: () => Promise<unknown> }) {
+/** The settings section of a site, for owners: the script, the goals, the time zone, the public link, deletion. */
+export function SiteSettings({ site, onChanged, onGoals }: { site: SiteInfo; onChanged: () => Promise<unknown>; onGoals: () => void }) {
   return (
     <>
       <section className="card">
@@ -19,6 +19,7 @@ export function SiteSettings({ site, onChanged }: { site: SiteInfo; onChanged: (
         <p className="muted">{t.eventsHint}</p>
         <Snippet code={`passant('${t.eventsExample}')`} />
       </section>
+      <Goals site={site} onGoals={onGoals} />
       <section className="card">
         <h2>{t.ignoreTitle}</h2>
         <p className="muted">{t.ignoreIntro}</p>
@@ -58,6 +59,99 @@ function Act(props: { label: string; confirm?: string; run: () => Promise<unknow
       {failed && <p role="alert" className="form-error">{t.error}</p>}
       <button type="button" disabled={busy} onClick={onClick}>{props.label}</button>
     </>
+  );
+}
+
+const EMPTY: GoalInput = { name: '', kind: 'event', target: '' };
+
+/** What this site should bring in: the goals, and one form to add or change one. */
+function Goals({ site, onGoals }: { site: SiteInfo; onGoals: () => void }) {
+  const [data, setData] = useState<{ goals: Goal[]; events: string[] } | null>(null);
+  const [draft, setDraft] = useState<GoalInput & { id?: number }>(EMPTY);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = () => api.goals(site.id).then(setData);
+  useEffect(() => void load().catch(() => setError(t.error)), []);
+  // The list on screen is always the stored one, and the figures are read again.
+  const change = (action: Promise<unknown>) => {
+    setBusy(true);
+    setError('');
+    action
+      .then(() => (setDraft(EMPTY), onGoals(), load()))
+      .catch((e: unknown) => setError((e instanceof ApiError && (t as unknown as Record<string, string>)[`invalid_${e.code}`]) || t.error))
+      .finally(() => setBusy(false));
+  };
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const { id, ...goal } = draft;
+    change(id === undefined ? api.createGoal(site.id, goal) : api.updateGoal(site.id, { id, ...goal }));
+  };
+  const isEvent = draft.kind === 'event';
+  const unused = data?.events.filter((name) => !data.goals.some((goal) => goal.kind === 'event' && goal.target === name)) ?? [];
+
+  return (
+    <section className="card">
+      <h2>{t.goal}</h2>
+      <p className="muted">{t.goalsIntro}</p>
+      {data && data.goals.length > 0 && (
+        <ul className="people-list">
+          {data.goals.map((goal) => (
+            <li key={goal.id}>
+              <div>
+                <strong>{goal.name}</strong>
+                <p className="muted">{goal.kind === 'event' ? t.goalEvent : t.goalPage} · {goal.kind === 'page' ? fmt.path(goal.target) : goal.target}</p>
+              </div>
+              <div className="people-actions">
+                <button type="button" disabled={busy} onClick={() => (setDraft(goal), setError(''))}>
+                  {t.goalEdit}<span className="sr-only"> : {goal.name}</span>
+                </button>
+                <button type="button" disabled={busy} onClick={() => window.confirm(t.goalRemoveConfirm(goal.name)) && change(api.deleteGoal(site.id, goal.id))}>
+                  {t.remove}<span className="sr-only"> : {goal.name}</span>
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="invite" onSubmit={onSubmit}>
+        <Field label={t.goalName} hint={t.goalNameHint}>
+          <input type="text" autoComplete="off" required maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+        </Field>
+        <Field label={t.goalKind}>
+          <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as GoalKind, target: '' })}>
+            {GOAL_KINDS.map((kind) => (
+              <option key={kind} value={kind}>{t[`goalKind_${kind}`]}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label={isEvent ? t.goalEvent : t.goalPage} hint={isEvent ? t.goalEventHint : t.goalPageHint}>
+          <input
+            type="text"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            value={draft.target}
+            onChange={(e) => setDraft({ ...draft, target: e.target.value })}
+          />
+        </Field>
+        {/* The events already received, to pick from; one not sent yet can be typed. */}
+        {isEvent && unused.length > 0 && (
+          <div className="filters" role="group" aria-label={t.goalReceived}>
+            <span className="muted" aria-hidden="true">{t.goalReceived}</span>
+            {unused.map((name) => (
+              <button key={name} type="button" className="chip" aria-pressed={draft.target === name} onClick={() => setDraft({ ...draft, target: name })}>{name}</button>
+            ))}
+          </div>
+        )}
+        <p role="alert" className="form-error">{error}</p>
+        <div className="actions">
+          <button type="submit" className="primary" disabled={busy}>{draft.id === undefined ? t.goalAdd : t.save}</button>
+          {draft.id !== undefined && <button type="button" onClick={() => setDraft(EMPTY)}>{t.cancel}</button>}
+        </div>
+      </form>
+    </section>
   );
 }
 

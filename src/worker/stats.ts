@@ -7,7 +7,7 @@
  * therefore the same before and after its day is folded.
  */
 
-import { DIMENSIONS, type Dimension, type Filters, type Metrics, type Overview, type Period, type Range, type Row, type Stats, type Step } from '../shared/types';
+import { DIMENSIONS, type Dimension, type Filters, GOAL_KINDS, type Goal, type GoalFigures, type GoalKind, type Metrics, type Overview, type Period, type Range, type Row, type Stats, type Step } from '../shared/types';
 import { MAY_READ } from './access';
 import { SESSION_GAP } from './ingest';
 import { localParts, monthStart, shiftDay, yearBefore } from './time';
@@ -17,7 +17,16 @@ export interface SiteRow {
   domain: string;
   timezone: string;
   rolled_day: string;
+  /** The site's goals as JSON, for a row read with `GOALS`. */
+  goals?: string;
 }
+
+/** For a query on `sites s`: its goals come with the row, so the figures still take one round trip. */
+export const GOALS = `(SELECT json_group_array(json_object('id', g.id, 'name', g.name, 'kind', g.kind, 'target', g.target))
+  FROM goals g WHERE g.site_id = s.id) AS goals`;
+
+const goalsOf = (site: SiteRow) => JSON.parse(site.goals ?? '[]') as Goal[];
+const kindsOf = (goals: Goal[]) => GOAL_KINDS.filter((kind) => goals.some((goal) => goal.kind === kind));
 
 type Dim = Dimension | 'total' | 'hour';
 
@@ -105,6 +114,15 @@ function ticksOf(step: Step, { from, to }: Range): string[] {
 const eventsOf = (source: string) => `SELECT COALESCE(SUM(pageviews), 0) AS events FROM (${source})`;
 const EVENTS = eventsOf(storedOrLive('event'));
 
+/** What the goals of site ?1 look for, with who reached it. Only the kinds in use are read. */
+const reached = (kinds: GoalKind[], rows: (dim: Dim) => string) =>
+  kinds
+    .map(
+      (kind) => `SELECT '${kind}' AS kind, val, SUM(visitors) AS visitors, SUM(pageviews) AS count FROM (${rows(kind)})
+                 WHERE val IN (SELECT target FROM goals WHERE site_id = ?1 AND kind = '${kind}') GROUP BY val`,
+    )
+    .join(' UNION ALL ');
+
 /** How a filter on each dimension narrows the visits. `p` is the placeholder of its value. */
 const MATCH: Record<Dimension, (p: string) => string> = {
   page: (p) => `EXISTS (SELECT 1 FROM json_each(sessions.paths) WHERE key = ${p})`,
@@ -139,6 +157,8 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
   const rows = (dim: Dim) => (filtered ? fromSessions(dim, narrowed) : storedOrLive(dim));
   const bound = (days: Range) => [site.id, days.from, days.to, ...(filtered ? active.map((dim) => filters[dim]) : [site.rolled_day])];
   const range = bound({ from, to });
+  const goals = goalsOf(site);
+  const goalRows = reached(kindsOf(goals), rows);
 
   // One batch, one round trip to D1.
   const [totals, series, live, events, first, ...rest] = await db.batch<Record<string, unknown>>([
@@ -166,9 +186,12 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
           db.prepare(eventsOf(rows('event'))).bind(...bound(previous)),
         ]
       : []),
+    ...(goalRows ? [{ from, to }, ...(previous ? [previous] : [])].map((days) => db.prepare(goalRows).bind(...bound(days))) : []),
   ]);
   const breakdowns = rest.slice(0, DIMENSIONS.length);
-  const [totalsBefore, eventsBefore] = rest.slice(DIMENSIONS.length).map((piece) => piece.results[0]);
+  const tail = rest.slice(DIMENSIONS.length);
+  const [totalsBefore, eventsBefore] = previous ? tail.splice(0, 2).map((piece) => piece.results[0]) : [];
+  const [reachedNow, reachedBefore] = tail.map((piece) => piece.results as unknown as Array<{ kind: GoalKind; val: string; visitors: number; count: number }>);
   const { visit, stored } = first!.results[0] as { visit: string | null; stored: string | null };
   // A filter reads visits only; without one, an imported day counts as history too.
   const firstDay = filtered ? visit : [visit, stored].filter((day) => day !== null).sort()[0];
@@ -187,6 +210,12 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
     live: (live!.results[0]?.live as number | undefined) ?? 0,
     totals: totals!.results[0] as unknown as Metrics,
     events: (events!.results[0]?.events as number | undefined) ?? 0,
+    goals: goals
+      .map((goal): GoalFigures => {
+        const row = reachedNow?.find(({ kind, val }) => kind === goal.kind && val === goal.target);
+        return { ...goal, visitors: row?.visitors ?? 0, count: row?.count ?? 0 };
+      })
+      .sort((a, b) => b.visitors - a.visitors || b.count - a.count || a.name.localeCompare(b.name)),
     filters: Object.fromEntries(active.map((dim) => [dim, filters[dim]])),
     filteredFrom: filtered && sumsOnly ? (visit ?? '') : null,
     step,
@@ -197,6 +226,7 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
           sessions: totalsBefore!.sessions as number,
           pageviews: totalsBefore!.pageviews as number,
           events: eventsBefore!.events as number,
+          goals: (reachedBefore ?? []).reduce((sum, row) => sum + row.visitors, 0),
         }
       : null,
     series: ticks.map((t) => ({ t, visitors: points.get(t)?.visitors ?? 0, pageviews: points.get(t)?.pageviews ?? 0 })),
@@ -287,15 +317,16 @@ export async function getBreakdowns(db: D1Database, site: SiteRow, range: Range)
 
 /**
  * Everything about one site in a single statement, one row per piece: its
- * days (`total`), its hours when the period is one day, its events and who is
- * there now. ?1 site, ?2..?3 days, ?4 rolled_day, ?5 the day before, ?6 five
+ * days (`total`), its hours when the period is one day, its events, its goals and
+ * who is there now. ?1 site, ?2..?3 days, ?4 rolled_day, ?5 the day before, ?6 five
  * minutes ago.
  */
-const summary = (hourly: boolean) => `
+const summary = (hourly: boolean, goals: string) => `
   SELECT 'total' AS k, day AS t, SUM(visitors) AS visitors, SUM(sessions) AS sessions, SUM(pageviews) AS pageviews
     FROM (${storedOrLive('total')}) GROUP BY day
   ${hourly ? `UNION ALL SELECT 'hour', val, SUM(visitors), 0, 0 FROM (${storedOrLive('hour')}) GROUP BY val` : ''}
   UNION ALL SELECT 'event', '', 0, 0, events FROM (${EVENTS})
+  ${goals ? `UNION ALL SELECT 'goal', '', SUM(visitors), 0, 0 FROM (${goals})` : ''}
   UNION ALL SELECT 'live', '', COUNT(DISTINCT visitor), 0, 0 FROM sessions
     WHERE site_id = ?1 AND day IN (?3, ?5) AND last_ts >= ?6`;
 
@@ -303,7 +334,7 @@ const summary = (hourly: boolean) => `
 export async function getOverview(db: D1Database, userId: number, period: Period, now: number): Promise<Overview> {
   const { results: sites } = await db
     .prepare(
-      `SELECT s.id, s.domain, s.timezone, s.rolled_day FROM sites s
+      `SELECT s.id, s.domain, s.timezone, s.rolled_day, ${GOALS} FROM sites s
        JOIN memberships m ON m.org_id = s.org_id
        WHERE m.user_id = ? AND ${MAY_READ} ORDER BY s.domain`,
     )
@@ -318,7 +349,7 @@ export async function getOverview(db: D1Database, userId: number, period: Period
   // shortcut: tested with fifty sites; page this list if it gets slow.
   const pieces = await db.batch<{ k: string; t: string; visitors: number; sessions: number; pageviews: number }>(
     sites.map((site, i) =>
-      db.prepare(summary(hourly)).bind(site.id, ranges[i]!.from, ranges[i]!.to, site.rolled_day, shiftDay(ranges[i]!.to, -1), now - 300),
+      db.prepare(summary(hourly, reached(kindsOf(goalsOf(site)), storedOrLive))).bind(site.id, ranges[i]!.from, ranges[i]!.to, site.rolled_day, shiftDay(ranges[i]!.to, -1), now - 300),
     ),
   );
 
@@ -340,6 +371,7 @@ export async function getOverview(db: D1Database, userId: number, period: Period
         sessions: sum('sessions'),
         pageviews: sum('pageviews'),
         events: rowsOf('event')[0]?.pageviews ?? 0,
+        goals: goalsOf(site).length > 0 ? (rowsOf('goal')[0]?.visitors ?? 0) : null,
         series: ticksOf(step, ranges[i]!).map((t) => points.get(t) ?? 0),
       };
     }),

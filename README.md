@@ -11,8 +11,8 @@ one D1 database. Deploy it on your own account, free plan included.
 
 > **Status: phase 2 in progress.** Several sites on one instance, with a page
 > that shows them all; six periods from today to twelve months, each compared
-> with the one before; filters; owners and viewers, invited by link; a public
-> link per site; CSV export. Goals, e-mail reports and the hosted service come
+> with the one before; filters; goals; owners and viewers, invited by link; a
+> public link per site; CSV export. E-mail reports and the hosted service come
 > in later phases.
 
 ## Deploy
@@ -65,6 +65,13 @@ Custom events:
 ```js
 passant('signup');
 ```
+
+Then say which of them matter. In a site's **Settings**, **Goals** gives a
+readable name to an event (`signup`) or to a page (`/thank-you`), up to twenty
+per site. Goals come first in the figures, for viewers and on the public link
+too, and a site without goals keeps showing its events. They are counted when
+the figures are read: a goal added today also counts the past, and changing or
+removing one loses nothing.
 
 To leave your own visits out, run this once in your browser's console on your
 site. The script only ever reads this flag; it never writes anything:
@@ -136,6 +143,12 @@ once applied.
   the figure is the sum of each day's visitors.
 - **Visit**: a visitor's events with less than 30 minutes between them.
 - **Bounce**: a visit with a single pageview and no custom event.
+- **Goal**: the visitors who sent its event or read its page, each counted once
+  a day. Someone who sends the form twice in a day is one visitor, and the
+  table also says how many times it happened. The total of a site adds its
+  goals up, so a visitor who reaches two of them counts in both.
+- **Conversion**: the visitors who did it, out of all the visitors of the
+  period. The same rule holds for goals and for events.
 - **Average visit**: time between the first and last event of a visit. A
   one-page visit lasts zero seconds.
 - Days and hours follow the site's time zone. A visit belongs to the day and

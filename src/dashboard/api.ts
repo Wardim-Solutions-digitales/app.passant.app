@@ -1,5 +1,5 @@
 import { stretchPassword } from '../shared/password';
-import type { ApiKey, Filters, Me, Overview, People, Period, Role, SetupInput, SiteInfo, SiteInput, Stats } from '../shared/types';
+import type { ApiKey, Filters, Goal, GoalInput, Me, Overview, People, Period, Role, SetupInput, SiteInfo, SiteInput, Stats } from '../shared/types';
 
 export class ApiError extends Error {
   constructor(
@@ -37,6 +37,10 @@ export const api = {
   deleteSite: (id: number) => request<{ ok: true }>(`/api/sites/${id}`, undefined, 'DELETE'),
   share: (id: number) => request<{ token: string }>(`/api/sites/${id}/share`, {}, 'PUT'),
   unshare: (id: number) => request<{ ok: true }>(`/api/sites/${id}/share`, undefined, 'DELETE'),
+  goals: (id: number) => request<{ goals: Goal[]; events: string[] }>(`/api/sites/${id}/goals`),
+  createGoal: (id: number, goal: GoalInput) => request<{ ok: true }>(`/api/sites/${id}/goals`, goal),
+  updateGoal: (id: number, goal: Goal) => request<{ ok: true }>(`/api/sites/${id}/goals/${goal.id}`, goal, 'PUT'),
+  deleteGoal: (id: number, goal: number) => request<{ ok: true }>(`/api/sites/${id}/goals/${goal}`, undefined, 'DELETE'),
   // What a public link opens. As for invitations, the token travels in the body.
   sharedSite: (token: string) => request<{ site: SiteInfo }>('/api/share/site', { token }),
   sharedStats: (token: string, period: Period, filters: Filters) => request<Stats>('/api/share/stats', { token, period, filters }),

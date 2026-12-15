@@ -8,7 +8,7 @@ import type { Context } from 'hono';
 import { DIMENSIONS, type Dimension, type Filters, PERIODS, type Period } from '../shared/types';
 import { owner } from './access';
 import { type AppEnv, text } from './auth';
-import { type SiteRow, getStats } from './stats';
+import { GOALS, type SiteRow, getStats } from './stats';
 import { isTimezone, localParts, shiftDay } from './time';
 import { hex } from './visitor';
 
@@ -18,12 +18,12 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 const bodyOf = async (c: AppContext) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
 
 /** A site of the signed-in owner's organisation, or the answer to send instead. */
-async function ownSite(c: AppContext): Promise<{ id: number; rolled_day: string } | Response> {
+export async function ownSite(c: AppContext): Promise<{ id: number; domain: string; rolled_day: string } | Response> {
   const who = await owner(c);
   if (who instanceof Response) return who;
-  const site = await c.env.DB.prepare('SELECT id, rolled_day FROM sites WHERE id = ? AND org_id = ?')
+  const site = await c.env.DB.prepare('SELECT id, domain, rolled_day FROM sites WHERE id = ? AND org_id = ?')
     .bind(Number(c.req.param('id')) || 0, who.org)
-    .first<{ id: number; rolled_day: string }>();
+    .first<{ id: number; domain: string; rolled_day: string }>();
   return site ?? c.json({ error: 'not_found' }, 404);
 }
 
@@ -52,7 +52,7 @@ export async function deleteSite(c: AppContext): Promise<Response> {
   // day if that ever bites. Isolates that cached the site (ingest.ts, one minute)
   // can still store a few visits under its id; they are never read.
   await db.batch(
-    ['sessions', 'stats_daily', 'site_access', 'sites'].map((table) =>
+    ['sessions', 'stats_daily', 'site_access', 'goals', 'sites'].map((table) =>
       db.prepare(`DELETE FROM ${table} WHERE ${table === 'sites' ? 'id' : 'site_id'} = ?`).bind(site.id),
     ),
   );
@@ -81,7 +81,7 @@ async function sharedSite(c: AppContext, token: unknown): Promise<SiteRow | Resp
   if (c.env.EVENTS && !(await c.env.EVENTS.limit({ key: `share:${ip}` })).success) return c.json({ error: 'too_many_requests' }, 429);
   const value = typeof token === 'string' && /^[0-9a-f]{64}$/.test(token) ? token : null;
   const site = value
-    ? await c.env.DB.prepare('SELECT id, domain, timezone, rolled_day FROM sites WHERE share_token = ?').bind(value).first<SiteRow>()
+    ? await c.env.DB.prepare(`SELECT s.id, s.domain, s.timezone, s.rolled_day, ${GOALS} FROM sites s WHERE s.share_token = ?`).bind(value).first<SiteRow>()
     : null;
   return site ?? c.json({ error: 'share' }, 404);
 }

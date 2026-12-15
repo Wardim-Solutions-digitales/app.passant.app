@@ -74,6 +74,28 @@ export type Dimension = (typeof DIMENSIONS)[number];
 /** One value per dimension; a visit must match them all. For `page` and `event`: visits that read the page, or sent the event. */
 export type Filters = Partial<Record<Dimension, string>>;
 
+/** What a goal can look for: an event sent, or a page read. Each is a dimension of the figures. */
+export const GOAL_KINDS = ['event', 'page'] as const satisfies readonly Dimension[];
+export type GoalKind = (typeof GOAL_KINDS)[number];
+
+export interface GoalInput {
+  name: string;
+  kind: GoalKind;
+  /** The name of the event, or the path of the page. */
+  target: string;
+}
+
+export interface Goal extends GoalInput {
+  id: number;
+}
+
+export interface GoalFigures extends Goal {
+  /** Visitors who reached it, counted once per day. */
+  visitors: number;
+  /** Times it was reached: a double click or a reload counts again. */
+  count: number;
+}
+
 export interface Metrics {
   /** Unique per day; over several days, the sum of the daily figures. */
   visitors: number;
@@ -105,6 +127,8 @@ export interface Stats extends Range {
   totals: Metrics;
   /** Custom events of every name, counted once each time they are sent. */
   events: number;
+  /** The site's goals, most reached first. */
+  goals: GoalFigures[];
   /** The filters these figures were read with. */
   filters: Filters;
   /**
@@ -122,7 +146,7 @@ export interface Stats extends Range {
    * year earlier). Null for a single day, and when the site's history does
    * not go back to the first day of that period.
    */
-  previous: (Range & Pick<Metrics, 'visitors' | 'sessions' | 'pageviews'> & { events: number }) | null;
+  previous: (Range & Pick<Metrics, 'visitors' | 'sessions' | 'pageviews'> & { events: number; /** The visitors of every goal, added up. */ goals: number }) | null;
   /** Top ten values per dimension. For `event`, pageviews is the event count. */
   breakdowns: Record<Dimension, Row[]>;
 }
@@ -146,6 +170,8 @@ export interface SiteSummary {
   sessions: number;
   pageviews: number;
   events: number;
+  /** The visitors of every goal, added up; null for a site without goals. */
+  goals: number | null;
   /** Visitors per hour for a single day, per month for `12m`, else per day; in the site's time zone. */
   series: number[];
 }
