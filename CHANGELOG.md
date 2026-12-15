@@ -7,6 +7,19 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-15
+
+### Fixed
+
+- For an AI assistant, the days before a site was first followed were given as
+  days without visits. `site_summary` now starts its series on the first day
+  followed, and says which day that is, as does `compare_sites`.
+
+### Changed
+
+- The assistant is told not to quote the average visit length of imported days,
+  and the README says why it is too long for days coming from Edgemetry.
+
 ## [0.6.0] - 2026-12-15
 
 An AI assistant can read the figures. No database change, and nothing to change
@@ -269,7 +282,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.1...v0.5.2
