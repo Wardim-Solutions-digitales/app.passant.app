@@ -121,6 +121,22 @@ describe('the tools', () => {
     expect(await use('site_summary', { domain: site.domain, from: month, to: named.to })).toEqual(named);
   });
 
+  it('say since when a site is followed, and give no zero for the days before', async () => {
+    const month = monthStart(today(), -1);
+    const first = shiftDay(month, 18);
+    await hit(site, { at: `${first}T10:00:00Z` });
+    const summary = await use('site_summary', { domain: site.domain, period: 'last_month' });
+    expect(summary.firstDay).toBe(first);
+    expect(summary.series.points[0]).toEqual({ t: first, visitors: 1, pageviews: 1 });
+    expect(summary.series.points.at(-1).t).toBe(summary.to);
+    // By the month, the first one is kept: part of it was followed.
+    const year = await use('site_summary', { domain: site.domain, period: '12m' });
+    expect(year.series.points.map((point: any) => point.t)).toEqual([month.slice(0, 7), today().slice(0, 7)]);
+    const { sites } = await use('compare_sites', { period: 'last_month' });
+    expect(sites[0].firstDay).toBe(first);
+    expect((await use('site_summary', { domain: site.domain, from: month, to: shiftDay(month, 3) })).series.points).toEqual([]);
+  });
+
   it('say where the visitors who reached a goal came from', async () => {
     const at = `${today()}T00:00:01Z`;
     await hit(site, { at, referrer: 'https://google.com/' });
@@ -142,7 +158,7 @@ describe('the tools', () => {
     await seedSite();
     await hit(site, { at: `${today()}T00:00:01Z` });
     const { sites } = await use('compare_sites', { period: 'today' });
-    expect(sites).toEqual([{ domain: site.domain, from: today(), to: today(), visitors: 1, visits: 1, pageviews: 1, events: 0, goalVisitors: null, quietSince: null }]);
+    expect(sites).toEqual([{ domain: site.domain, firstDay: today(), from: today(), to: today(), visitors: 1, visits: 1, pageviews: 1, events: 0, goalVisitors: null, quietSince: null }]);
   });
 
   it('say what is wrong with the days asked for', async () => {

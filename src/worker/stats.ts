@@ -271,6 +271,7 @@ export async function getStats(db: D1Database, site: SiteRow, period: Asked, now
       .sort((a, b) => b.visitors - a.visitors || b.count - a.count || a.name.localeCompare(b.name)),
     filters: Object.fromEntries(active.map((dim) => [dim, filters[dim]])),
     filteredFrom: filtered ? visitsFrom({ visit, stored }) : null,
+    firstDay: firstDay ?? null,
     step,
     previous: whole
       ? {

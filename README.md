@@ -146,6 +146,9 @@ What to expect:
   row of an imported day is what is left once the known sources are taken
   away. For those days, the pageviews of a source are the pages opened from
   it, not every page of the visit.
+- For Edgemetry, a visit is everything a visitor read in one day. Someone who
+  comes in the morning and again in the evening makes one visit of several hours:
+  the average visit length of imported days is far too long to be compared.
 - Edgemetry's days are UTC days, so a visit close to midnight can sit on the
   neighbouring day.
 
@@ -242,7 +245,7 @@ such as Claude can read the figures of your sites and write a client's monthly
 report from them. It uses an **API key** from the **Access** page. Give the
 assistant a key of its own, so that you can delete it alone.
 
-In Claude, add a custom connector with that address; in its request headers,
+In Claude, add a custom connector named “Passant” with that address; in its request headers,
 choose `authorization` and enter `Bearer`, a space, then the key. In Claude Code:
 
 ```bash
@@ -257,7 +260,8 @@ claude mcp add --transport http passant https://YOUR-PASSANT-HOST/mcp --header "
 | `compare_sites` | The headline figures of every site over the same period. |
 
 A period is one of the dashboard's, or any days up to 400. Whole months are
-compared with the whole months before.
+compared with the whole months before. When a site was first followed during the
+period, the answer says since when.
 
 Good to know:
 

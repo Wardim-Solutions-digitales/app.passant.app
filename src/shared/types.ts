@@ -141,6 +141,8 @@ export interface Stats extends Range {
    * if it has none. Null otherwise.
    */
   filteredFrom: string | null;
+  /** The first day the site has figures for; before it, nothing was measured. Null if none. */
+  firstDay: string | null;
   /** What one point of `series` covers. */
   step: Step;
   /** `t` is an hour ("00".."23"), a day ("2026-03-10") or a month ("2026-03"). */
