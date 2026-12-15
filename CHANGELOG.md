@@ -7,6 +7,18 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-15
+
+An AI assistant can read the figures. No database change, and nothing to change
+on your sites.
+
+### Added
+
+- An MCP server at `/mcp`, for an AI assistant such as Claude to read the figures
+  and prepare a client's report. Four tools, which only read: the list of sites,
+  the summary of one, where its results come from, and all sites side by side. It
+  uses the API keys of the Access page, which now shows the address to copy.
+
 ## [0.5.3] - 2026-12-15
 
 Calls and e-mails counted without code, the rate of each source, and a word
@@ -257,7 +269,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.3...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.0...v0.5.1
