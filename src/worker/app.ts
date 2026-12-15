@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
@@ -9,8 +9,8 @@ import { MAY_READ, acceptInvite, acceptReset, cancelInvite, createInvite, create
 import { type AppEnv, DOMAIN, changePassword, currentUser, login, setup, signOut, text } from './auth';
 import { createGoal, deleteGoal, listGoals, updateGoal } from './goals';
 import { collect, normalizeDomain } from './ingest';
-import { deleteSite, filtersFrom, readShared, shareSite, sharedStats, unshareSite, updateSite } from './sites';
-import { GOALS, type SiteRow, getOverview, getStats } from './stats';
+import { deleteSite, filtersFrom, readShared, shareSite, sharedFigures, unshareSite, updateSite } from './sites';
+import { GOALS, type SiteRow, getOrigins, getOverview, getStats } from './stats';
 import { isTimezone } from './time';
 
 export const app = new Hono<AppEnv>();
@@ -100,7 +100,8 @@ app.get('/api/overview', async (c) => {
   return c.json(await getOverview(c.env.DB, user.id, period, Math.floor(Date.now() / 1000)));
 });
 
-app.get('/api/sites/:id/stats', async (c) => {
+/** Figures of one site, for whoever may read it, over a period and through filters. */
+const figures = (read: typeof getStats | typeof getOrigins) => async (c: Context<AppEnv>) => {
   const user = await currentUser(c);
   if (!user) return c.json({ error: 'unauthorized' }, 401);
 
@@ -121,8 +122,10 @@ app.get('/api/sites/:id/stats', async (c) => {
   const filters = filtersFrom(Object.fromEntries(DIMENSIONS.map((dim) => [dim, c.req.query(dim)])));
   if (!filters) return c.json({ error: 'filter' }, 400);
 
-  return c.json(await getStats(c.env.DB, site, period, Math.floor(Date.now() / 1000), filters));
-});
+  return c.json(await read(c.env.DB, site, period, Math.floor(Date.now() / 1000), filters));
+};
+app.get('/api/sites/:id/stats', figures(getStats));
+app.get('/api/sites/:id/origins', figures(getOrigins));
 
 // A site's settings, its deletion and its public link: owners only (sites.ts checks it).
 app.put('/api/sites/:id', updateSite);
@@ -135,7 +138,8 @@ app.put('/api/sites/:id/goals/:goal', updateGoal);
 app.delete('/api/sites/:id/goals/:goal', deleteGoal);
 // What a public link opens, for anyone who holds it. The token travels in the body.
 app.post('/api/share/site', readShared);
-app.post('/api/share/stats', sharedStats);
+app.post('/api/share/stats', sharedFigures(getStats));
+app.post('/api/share/origins', sharedFigures(getOrigins));
 
 // Who has access: read and changed by owners only (access.ts checks it).
 app.get('/api/people', listPeople);

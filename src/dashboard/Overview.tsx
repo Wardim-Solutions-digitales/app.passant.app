@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, Fragment, useState } from 'react';
 
 import type { Period, SiteInfo, SiteSummary } from '../shared/types';
 import { ApiError, api } from './api';
@@ -22,6 +22,7 @@ export function Overview(props: { period: Period; onPeriod: (period: Period) => 
     setSort(next);
     storeSort(next);
   };
+  const quiet = sites.filter((s) => s.quietSince !== null);
   const withGoals = sites.filter((s) => s.goals !== null);
   const shown = arrange(sites, sort, search);
   const sortLabel: Record<SortBy, string> = { name: t.sortName, visitors: t.visitors, sessions: t.visits, pageviews: t.pageviews, goals: t.goal, events: t.event };
@@ -49,6 +50,15 @@ export function Overview(props: { period: Period; onPeriod: (period: Period) => 
 
       {data && (
         <main className={stale ? 'stale' : undefined} aria-busy={stale}>
+          {/* For those who can do something about it; everyone sees it on the card. */}
+          {props.canAdd && quiet.length > 0 && (
+            <p className="notice alert">
+              {t.quietSites(quiet.length)}{' '}
+              {quiet.map(({ site }, index) => (
+                <Fragment key={site.id}>{index > 0 && ', '}<a href={pathOf(site)}>{site.domain}</a></Fragment>
+              ))}
+            </p>
+          )}
           <Tiles
             tiles={[
               { label: t.visitors, value: fmt.int(sum('visitors')), note: period === 'today' ? undefined : t.visitorsNote },
@@ -138,6 +148,7 @@ function SiteCard({ summary }: { summary: SiteSummary }) {
             {t.live(summary.live)}
           </span>
         )}
+        {summary.quietSince && <span className="quiet-since">{t.quiet(fmt.fullDay(summary.quietSince))}</span>}
       </span>
       {/* Decorative: the same figures are on the site's own page, bar by bar. */}
       <span className="spark" aria-hidden="true">

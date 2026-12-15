@@ -71,6 +71,9 @@ export const DIMENSIONS = [
 ] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 
+/** The events the tracker sends on its own, for clicks on a link that contacts the site. */
+export const CLICKS = ['click:phone', 'click:email', 'click:whatsapp'] as const;
+
 /** One value per dimension; a visit must match them all. For `page` and `event`: visits that read the page, or sent the event. */
 export type Filters = Partial<Record<Dimension, string>>;
 
@@ -149,6 +152,26 @@ export interface Stats extends Range {
   previous: (Range & Pick<Metrics, 'visitors' | 'sessions' | 'pageviews'> & { events: number; /** The visitors of every goal, added up. */ goals: number }) | null;
   /** Top ten values per dimension. For `event`, pageviews is the event count. */
   breakdowns: Record<Dimension, Row[]>;
+  /** The last day with a visit, when the silence since is unlike this site; null otherwise. */
+  quietSince: string | null;
+}
+
+/** What tells where a visit came from, and the page it started on. */
+export const ORIGINS = ['referrer', 'utm_source', 'utm_medium', 'utm_campaign', 'entry'] as const satisfies readonly Dimension[];
+export type Origin = (typeof ORIGINS)[number];
+
+export interface OriginRow {
+  val: string;
+  /** Visitors who came that way, counted once per day. */
+  visitors: number;
+  /** Those of them who reached a goal, or did what the filters ask, during that visit. */
+  reached: number;
+}
+
+export interface Origins {
+  rows: Record<Origin, OriginRow[]>;
+  /** As `filteredFrom`: set when the site has days that hold sums only. */
+  since: string | null;
 }
 
 /** A key of the read API, as its owners see it: never the key itself. */
@@ -172,6 +195,8 @@ export interface SiteSummary {
   events: number;
   /** The visitors of every goal, added up; null for a site without goals. */
   goals: number | null;
+  /** As in `Stats`. */
+  quietSince: string | null;
   /** Visitors per hour for a single day, per month for `12m`, else per day; in the site's time zone. */
   series: number[];
 }

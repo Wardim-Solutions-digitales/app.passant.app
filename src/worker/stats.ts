@@ -7,7 +7,7 @@
  * therefore the same before and after its day is folded.
  */
 
-import { DIMENSIONS, type Dimension, type Filters, GOAL_KINDS, type Goal, type GoalFigures, type GoalKind, type Metrics, type Overview, type Period, type Range, type Row, type Stats, type Step } from '../shared/types';
+import { DIMENSIONS, type Dimension, type Filters, GOAL_KINDS, type Goal, type GoalFigures, type GoalKind, type Metrics, ORIGINS, type Origin, type OriginRow, type Origins, type Overview, type Period, type Range, type Row, type Stats, type Step } from '../shared/types';
 import { MAY_READ } from './access';
 import { SESSION_GAP } from './ingest';
 import { localParts, monthStart, shiftDay, yearBefore } from './time';
@@ -143,6 +143,39 @@ const MATCH: Record<Dimension, (p: string) => string> = {
 const FIRST_DAYS = `SELECT (SELECT MIN(day) FROM sessions WHERE site_id = ?1) AS visit,
   (SELECT MIN(day) FROM stats_daily WHERE site_id = ?1 AND dim = 'total') AS stored`;
 
+interface FirstDays {
+  visit: string | null;
+  stored: string | null;
+}
+
+/** Where the visits start when the site has older days that hold sums only: a day, '' if it has no visit. Null otherwise. */
+const visitsFrom = ({ visit, stored }: FirstDays) => (stored !== null && (visit === null || stored < visit) ? (visit ?? '') : null);
+
+/** The last day with a visit, and how many of the fourteen days up to the last stored one had any. `id` is the site. */
+const pulse = (id: string) => {
+  const days = `FROM stats_daily WHERE site_id = ${id} AND dim = 'total' AND visitors > 0`;
+  const stored = `(SELECT day ${days} ORDER BY day DESC LIMIT 1)`;
+  return `MAX(COALESCE((SELECT MAX(day) FROM sessions WHERE site_id = ${id}), ''), COALESCE(${stored}, '')) AS lastDay,
+    (SELECT COUNT(DISTINCT day) ${days} AND day > date(${stored}, '-14 days')) AS busyDays`;
+};
+interface Pulse {
+  lastDay: string;
+  busyDays: number;
+}
+
+/**
+ * The last day with a visit, if the silence since is unlike this site. With b
+ * busy days out of 14, a day is empty by chance about 1 - b/15 of the time; a
+ * run of empty days says something once it had less than one chance in a
+ * hundred. That is two whole days for a site visited every day, five for one
+ * that rests at weekends, and over a week for one visited every other day.
+ */
+function quietSince({ lastDay, busyDays }: Pulse, today: string): string | null {
+  if (lastDay === '' || busyDays < 3) return null;
+  const silent = (Date.parse(today) - Date.parse(lastDay)) / 86_400_000 - 1;
+  return (1 - busyDays / 15) ** silent < 0.01 ? lastDay : null;
+}
+
 export async function getStats(db: D1Database, site: SiteRow, period: Period, now: number, filters: Filters = {}): Promise<Stats> {
   const { from, to, previous } = resolvePeriod(period, site.timezone, now);
   const step = stepOf(period);
@@ -174,7 +207,7 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
       .prepare('SELECT COUNT(DISTINCT visitor) AS live FROM sessions WHERE site_id = ?1 AND day IN (?2, ?3) AND last_ts >= ?4')
       .bind(site.id, to, shiftDay(to, -1), now - 300),
     db.prepare(eventsOf(rows('event'))).bind(...range),
-    db.prepare(FIRST_DAYS).bind(site.id),
+    db.prepare(`${FIRST_DAYS}, ${pulse('?1')}`).bind(site.id),
     ...DIMENSIONS.map((dim) =>
       db
         .prepare(`SELECT val, ${SUMS} FROM (${rows(dim)}) GROUP BY val ORDER BY visitors DESC, pageviews DESC, val LIMIT ${TOP}`)
@@ -192,12 +225,11 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
   const tail = rest.slice(DIMENSIONS.length);
   const [totalsBefore, eventsBefore] = previous ? tail.splice(0, 2).map((piece) => piece.results[0]) : [];
   const [reachedNow, reachedBefore] = tail.map((piece) => piece.results as unknown as Array<{ kind: GoalKind; val: string; visitors: number; count: number }>);
-  const { visit, stored } = first!.results[0] as { visit: string | null; stored: string | null };
+  const { visit, stored, ...beat } = first!.results[0] as unknown as FirstDays & Pulse;
   // A filter reads visits only; without one, an imported day counts as history too.
   const firstDay = filtered ? visit : [visit, stored].filter((day) => day !== null).sort()[0];
   // A period the site was not yet followed for would read as a jump from nothing.
   const whole = previous && firstDay != null && firstDay <= previous.from;
-  const sumsOnly = stored !== null && (visit === null || stored < visit);
 
   const points = new Map((series!.results as Array<{ t: string; visitors: number; pageviews: number }>).map((p) => [p.t, p]));
   const ticks = ticksOf(step, { from, to });
@@ -217,7 +249,7 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
       })
       .sort((a, b) => b.visitors - a.visitors || b.count - a.count || a.name.localeCompare(b.name)),
     filters: Object.fromEntries(active.map((dim) => [dim, filters[dim]])),
-    filteredFrom: filtered && sumsOnly ? (visit ?? '') : null,
+    filteredFrom: filtered ? visitsFrom({ visit, stored }) : null,
     step,
     previous: whole
       ? {
@@ -231,6 +263,51 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
       : null,
     series: ticks.map((t) => ({ t, visitors: points.get(t)?.visitors ?? 0, pageviews: points.get(t)?.pageviews ?? 0 })),
     breakdowns: Object.fromEntries(DIMENSIONS.map((dim, i) => [dim, breakdowns[i]!.results as unknown as Row[]])) as Stats['breakdowns'],
+    quietSince: quietSince(beat, localParts(site.timezone, now).day),
+  };
+}
+
+/** What a visit did. The other dimensions say where it came from and with what. */
+const DEEDS: readonly Dimension[] = GOAL_KINDS;
+
+/**
+ * Where the visitors who reached a goal came from, next to everyone who came
+ * that way. A filter on an event or a page says what to look for, instead of
+ * any goal; the other filters narrow the visits. A visit answers for what
+ * happened during it, so this reads `sessions`, in a single pass.
+ */
+export async function getOrigins(db: D1Database, site: SiteRow, period: Period, now: number, filters: Filters = {}): Promise<Origins> {
+  const { from, to } = resolvePeriod(period, site.timezone, now);
+  const values: string[] = [];
+  const match = (dim: Dimension, value: string) => MATCH[dim](`?${values.push(value) + 3}`);
+  const active = DIMENSIONS.filter((dim) => filters[dim] !== undefined);
+  const narrowed = active.filter((dim) => !DEEDS.includes(dim)).map((dim) => `AND ${match(dim, filters[dim]!)}`).join(' ');
+  const deeds = active.filter((dim) => DEEDS.includes(dim)).map((dim) => match(dim, filters[dim]!));
+  const wanted = deeds.length > 0 ? deeds.join(' AND ') : goalsOf(site).map((goal) => match(goal.kind, goal.target)).join(' OR ');
+
+  const empty = Object.fromEntries(ORIGINS.map((dim) => [dim, []])) as unknown as Origins['rows'];
+  if (wanted === '') return { rows: empty, since: null };
+
+  const [first, found] = await db.batch<Record<string, unknown>>([
+    db.prepare(FIRST_DAYS).bind(site.id),
+    db
+      .prepare(
+        `SELECT dim, val, SUM(visitors) AS visitors, SUM(reached) AS reached FROM (
+           SELECT j.key AS dim, j.value AS val, COUNT(DISTINCT visitor) AS visitors,
+                  COUNT(DISTINCT CASE WHEN ${wanted} THEN visitor END) AS reached
+           FROM sessions, json_each(json_object(${ORIGINS.map((dim) => `'${dim}', ${SOURCES[dim].val}`).join(', ')})) AS j
+           WHERE site_id = ?1 AND day BETWEEN ?2 AND ?3 ${narrowed} AND (j.value <> '' OR j.key = 'referrer')
+           GROUP BY day, j.key, j.value
+         ) GROUP BY dim, val ORDER BY reached DESC, visitors DESC, val`,
+      )
+      .bind(site.id, from, to, ...values),
+  ]);
+  const rows = found!.results as unknown as Array<OriginRow & { dim: Origin }>;
+  return {
+    rows: Object.fromEntries(
+      ORIGINS.map((dim) => [dim, rows.filter((row) => row.dim === dim).slice(0, TOP).map(({ val, visitors, reached }) => ({ val, visitors, reached }))]),
+    ) as unknown as Origins['rows'],
+    since: visitsFrom(first!.results[0] as unknown as FirstDays),
   };
 }
 
@@ -334,12 +411,12 @@ const summary = (hourly: boolean, goals: string) => `
 export async function getOverview(db: D1Database, userId: number, period: Period, now: number): Promise<Overview> {
   const { results: sites } = await db
     .prepare(
-      `SELECT s.id, s.domain, s.timezone, s.rolled_day, ${GOALS} FROM sites s
+      `SELECT s.id, s.domain, s.timezone, s.rolled_day, ${GOALS}, ${pulse('s.id')} FROM sites s
        JOIN memberships m ON m.org_id = s.org_id
        WHERE m.user_id = ? AND ${MAY_READ} ORDER BY s.domain`,
     )
     .bind(userId)
-    .all<SiteRow>();
+    .all<SiteRow & Pulse>();
   if (sites.length === 0) return { period, sites: [] };
 
   const step = stepOf(period);
@@ -372,6 +449,7 @@ export async function getOverview(db: D1Database, userId: number, period: Period
         pageviews: sum('pageviews'),
         events: rowsOf('event')[0]?.pageviews ?? 0,
         goals: goalsOf(site).length > 0 ? (rowsOf('goal')[0]?.visitors ?? 0) : null,
+        quietSince: quietSince(site, localParts(site.timezone, now).day),
         series: ticksOf(step, ranges[i]!).map((t) => points.get(t) ?? 0),
       };
     }),

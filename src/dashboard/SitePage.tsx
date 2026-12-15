@@ -1,7 +1,7 @@
 import { type ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { toCsv } from '../shared/csv';
-import { DIMENSIONS, type Dimension, type Filters, type GoalFigures, type Period, type SiteInfo, type Stats } from '../shared/types';
+import { DIMENSIONS, type Dimension, type Filters, type GoalFigures, ORIGINS, type Origin, type Origins, type Period, type SiteInfo, type Stats } from '../shared/types';
 import { Chart } from './Chart';
 import { Globe, type Mark } from './Globe';
 import { fmt, t } from './i18n';
@@ -31,6 +31,7 @@ export function SitePage(props: {
   period: Period;
   onPeriod: (period: Period) => void;
   load: (period: Period, filters: Filters) => Promise<Stats>;
+  loadOrigins: (period: Period, filters: Filters) => Promise<Origins>;
   /** Told what to call when the goals change, for the figures to follow. */
   settings?: (onGoals: () => void) => ReactNode;
 }) {
@@ -87,6 +88,10 @@ export function SitePage(props: {
                 </section>
               )}
               <Detail stats={data} dims={['event']} />
+              {/* Without goals, an event or a page has to be picked: there is nothing to look for yet. */}
+              {(data.goals.length > 0 || filters.event !== undefined || filters.page !== undefined) && (
+                <OriginsCard stats={data} load={() => props.loadOrigins(period, filters)} id={`${site.id}/${period}/${JSON.stringify(filters)}/${goalsVersion}`} />
+              )}
               {data.goals.length === 0 && data.events > 0 && props.tabs.includes('settings') && (
                 <p className="notice">{t.goalsInvite} <a href={hrefOf(base, 'settings')}>{t.goalsChoose}</a></p>
               )}
@@ -169,7 +174,7 @@ function Headline({ stats }: { stats: Stats }) {
     [t.bounceRate, sessions ? fmt.pct(bounces / sessions) : '–'],
     [t.visitDuration, sessions ? fmt.duration(duration / sessions) : '–'],
   ];
-  const named = stats.breakdowns.event.slice(0, 3).map((row) => `${row.val} ${fmt.int(row.pageviews)}`);
+  const named = stats.breakdowns.event.slice(0, 3).map((row) => `${fmt.event(row.val)} ${fmt.int(row.pageviews)}`);
   const reached = stats.goals.reduce((sum, goal) => sum + goal.visitors, 0);
   const before = stats.previous;
   const change = (now: number, then: number | undefined) => {
@@ -231,7 +236,9 @@ function OverviewTab({ base, canSetUp, stats }: { base: string; canSetUp: boolea
   return (
     <>
       <Headline stats={stats} />
-      {stats.totals.sessions === 0 && (
+      {canSetUp && stats.quietSince ? (
+        <p className="notice alert">{t.quietSite(fmt.fullDay(stats.quietSince))} <a href={hrefOf(base, 'settings')}>{t.seeScript}</a></p>
+      ) : stats.totals.sessions === 0 && !stats.quietSince && (
         <p className="notice">{t.installWaiting} {canSetUp && <a href={hrefOf(base, 'settings')}>{t.seeScript}</a>}</p>
       )}
       <Chart series={stats.series} step={stats.step} />
@@ -253,6 +260,7 @@ function OverviewTab({ base, canSetUp, stats }: { base: string; canSetUp: boolea
 function rowLabel(dim: Dimension, val: string): string {
   if (dim === 'referrer' && val === '') return t.direct;
   if (dim === 'country') return fmt.country(val);
+  if (dim === 'event') return fmt.event(val);
   if (dim === 'page' || dim === 'entry' || dim === 'exit') return fmt.path(val);
   return val;
 }
@@ -298,6 +306,68 @@ function Detail({ stats, dims, narrow }: { stats: Stats; dims: Dimension[]; narr
         </div>
       )}
       <Rows key={dim} stats={stats} dim={dim} full narrow={narrow} />
+    </section>
+  );
+}
+
+/** Which sources, campaigns and entry pages bring the goals in, each with its own rate. */
+function OriginsCard({ stats, load, id }: { stats: Stats; load: () => Promise<Origins>; id: string }) {
+  const { filters } = useContext(FilterContext);
+  // It goes through the visits one by one, like a filter: refreshed as rarely.
+  const { data, stale, failed } = usePolled(id, load, refreshOf(stats.period, true));
+  const [picked, setPicked] = useState<Origin>('referrer');
+  const named = (kind: 'event' | 'page') => {
+    const value = filters[kind];
+    return value === undefined ? [] : [stats.goals.find((goal) => goal.kind === kind && goal.target === value)?.name ?? rowLabel(kind, value)];
+  };
+  const deeds = [...named('event'), ...named('page')];
+  const shown = ORIGINS.filter((dim) => dim === 'referrer' || (data && data.rows[dim].length > 0));
+  const dim = shown.includes(picked) ? picked : 'referrer';
+  const rows = data?.rows[dim] ?? [];
+  const max = Math.max(1, ...rows.map((row) => row.reached));
+  return (
+    <section className={stale ? 'card stale' : 'card'} aria-busy={stale}>
+      <h2>{t.origins}</h2>
+      <p className="muted">{t.originsOf(deeds.join(' + ') || null)} {deeds.length === 0 && stats.goals.length > 1 && t.originsPick}</p>
+      {failed && <p role="alert" className="form-error">{t.error}</p>}
+      {data?.since != null && (data.since === '' || data.since > stats.from) && (
+        <p className="notice">{data.since ? t.originsSince(fmt.fullDay(data.since)) : t.originsNone}</p>
+      )}
+      {shown.length > 1 && (
+        <div className="tabs" role="group">
+          {shown.map((d) => (
+            <button key={d} type="button" aria-pressed={d === dim} onClick={() => setPicked(d)}>{t[d]}</button>
+          ))}
+        </div>
+      )}
+      {data && rows.length === 0 && <p className="muted empty">{t.noData}</p>}
+      {rows.length > 0 && (
+        <table className="full origins">
+          <caption className="sr-only">{t.origins}</caption>
+          <thead>
+            <tr>
+              <th scope="col"><span className="sr-only">{t[dim]}</span></th>
+              <th scope="col">{t.visitors}</th>
+              <th scope="col">{t.reached}</th>
+              <th scope="col" className="weight"><abbr title={t.originsRate}>{t.conversion}</abbr></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.val}>
+                <th scope="row">
+                  <span className="share" style={{ width: `${(row.reached / max) * 100}%` }} aria-hidden="true" />
+                  <span className="name">{rowLabel(dim, row.val)}</span>
+                </th>
+                <td>{fmt.int(row.visitors)}</td>
+                <td>{fmt.int(row.reached)}</td>
+                <td className="weight">{fmt.rate(row.reached / row.visitors)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {rows.length >= 100 && <p className="muted empty">{t.firstRows}</p>}
     </section>
   );
 }

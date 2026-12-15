@@ -107,6 +107,7 @@ describe('overview of every site', () => {
         pageviews: 3,
         events: 1,
         goals: null,
+        quietSince: null,
         series: [0, 0, 0, 0, 0, 1, 1],
       },
       {
@@ -117,6 +118,7 @@ describe('overview of every site', () => {
         pageviews: 1,
         events: 2,
         goals: null,
+        quietSince: null,
         series: [0, 0, 0, 0, 0, 0, 1],
       },
     ]);

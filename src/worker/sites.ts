@@ -8,7 +8,7 @@ import type { Context } from 'hono';
 import { DIMENSIONS, type Dimension, type Filters, PERIODS, type Period } from '../shared/types';
 import { owner } from './access';
 import { type AppEnv, text } from './auth';
-import { GOALS, type SiteRow, getStats } from './stats';
+import { GOALS, type SiteRow, type getOrigins, type getStats } from './stats';
 import { isTimezone, localParts, shiftDay } from './time';
 import { hex } from './visitor';
 
@@ -92,7 +92,8 @@ export async function readShared(c: AppContext): Promise<Response> {
   return c.json({ site: { id: site.id, domain: site.domain, timezone: site.timezone } });
 }
 
-export async function sharedStats(c: AppContext): Promise<Response> {
+/** The same figures as for an account (app.ts), opened by the link. */
+export const sharedFigures = (read: typeof getStats | typeof getOrigins) => async (c: AppContext): Promise<Response> => {
   const body = await bodyOf(c);
   const site = await sharedSite(c, body.token);
   if (site instanceof Response) return site;
@@ -102,8 +103,8 @@ export async function sharedStats(c: AppContext): Promise<Response> {
   if (typeof given !== 'object' || Array.isArray(given)) return c.json({ error: 'filter' }, 400);
   const filters = filtersFrom(given as Record<string, unknown>);
   if (!filters) return c.json({ error: 'filter' }, 400);
-  return c.json(await getStats(c.env.DB, site, period, nowSeconds(), filters));
-}
+  return c.json(await read(c.env.DB, site, period, nowSeconds(), filters));
+};
 
 /** Filters as sent, if every key is a dimension and every value a short string; null otherwise. */
 export function filtersFrom(given: Record<string, unknown>): Filters | null {

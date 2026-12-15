@@ -11,6 +11,7 @@ const summary = (id: number, domain: string, visitors: number, events = 0): Site
   pageviews: visitors * 2,
   events,
   goals: null,
+  quietSince: null,
   series: [],
 });
 

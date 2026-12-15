@@ -4,8 +4,12 @@
  *   <script defer src="https://your-passant-host/p.js"></script>
  *
  * It sets no cookie and writes nothing to the browser. Custom events:
- * `passant('signup')`.
+ * `passant('signup')`. Clicks on a phone number, an email address or a WhatsApp
+ * number are sent on their own, as `click:phone`, `click:email` and
+ * `click:whatsapp`; the number or the address itself never is.
  */
+
+import { contactOf } from './contact';
 
 declare global {
   interface Window {
@@ -55,7 +59,25 @@ if (script) {
     send('pageview');
   };
 
-  window.passant = (name) => send(String(name));
+  let named = false;
+  window.passant = (name) => {
+    named = true;
+    send(String(name));
+  };
+
+  // Seen before the page's own handlers, sent after them: a site that already
+  // names this click with passant('call') must not count it twice.
+  addEventListener(
+    'click',
+    (event) => {
+      const link = event.composedPath().find((node) => (node as HTMLAnchorElement).href) as HTMLAnchorElement | undefined;
+      const contact = link && contactOf(String(link.href));
+      if (!contact) return;
+      named = false;
+      setTimeout(() => named || send('click:' + contact));
+    },
+    true,
+  );
 
   const pushState = history.pushState;
   history.pushState = function (...args) {

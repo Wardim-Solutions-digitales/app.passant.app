@@ -1,5 +1,5 @@
 import { stretchPassword } from '../shared/password';
-import type { ApiKey, Filters, Goal, GoalInput, Me, Overview, People, Period, Role, SetupInput, SiteInfo, SiteInput, Stats } from '../shared/types';
+import type { ApiKey, Filters, Goal, GoalInput, Me, Origins, Overview, People, Period, Role, SetupInput, SiteInfo, SiteInput, Stats } from '../shared/types';
 
 export class ApiError extends Error {
   constructor(
@@ -44,6 +44,7 @@ export const api = {
   // What a public link opens. As for invitations, the token travels in the body.
   sharedSite: (token: string) => request<{ site: SiteInfo }>('/api/share/site', { token }),
   sharedStats: (token: string, period: Period, filters: Filters) => request<Stats>('/api/share/stats', { token, period, filters }),
+  sharedOrigins: (token: string, period: Period, filters: Filters) => request<Origins>('/api/share/origins', { token, period, filters }),
   people: () => request<People>('/api/people'),
   keys: () => request<{ keys: ApiKey[] }>('/api/keys'),
   createKey: (name: string) => request<{ key: string }>('/api/keys', { name }),
@@ -62,4 +63,6 @@ export const api = {
     request<{ ok: true }>('/api/reset', { token, password: await stretchPassword(email, password) }),
   stats: (siteId: number, period: Period, filters: Filters = {}) =>
     request<Stats>(`/api/sites/${siteId}/stats?${new URLSearchParams({ period, ...filters })}`),
+  origins: (siteId: number, period: Period, filters: Filters) =>
+    request<Origins>(`/api/sites/${siteId}/origins?${new URLSearchParams({ period, ...filters })}`),
 };

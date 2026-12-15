@@ -82,6 +82,16 @@ their counts come out of the same single query as the tables, from the `event`
 and `page` rows. They count visitors rather than visits because days imported
 from another tool have no visit count for events.
 
+Where results come from is the one table that needs two things about the same
+visit, its source and what it did, so it cannot come from `stats_daily`. It
+reads `sessions` in a single pass, on its own request, only while the Events
+section is open, and leaves out days imported as sums.
+
+A quiet site is found from the same stored days: with b days with visits out of
+the fourteen up to the last one, a day is empty by chance about 1 - b/15 of the
+time, and the silence is reported once its whole days had less than one chance
+in a hundred of following each other. Nothing is stored or sent.
+
 Once a day is folded, its sessions are kept for 13 months, for the filters,
 then deleted by the same cron. The daily totals stay.
 

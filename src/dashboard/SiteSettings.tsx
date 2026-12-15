@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from 'react';
 
-import { GOAL_KINDS, type Goal, type GoalInput, type GoalKind, type SiteInfo } from '../shared/types';
+import { CLICKS, GOAL_KINDS, type Goal, type GoalInput, type GoalKind, type SiteInfo } from '../shared/types';
 import { ApiError, api } from './api';
 import { fmt, t } from './i18n';
 import { Field, Snippet, TimezoneSelect } from './parts';
@@ -88,7 +88,10 @@ function Goals({ site, onGoals }: { site: SiteInfo; onGoals: () => void }) {
     change(id === undefined ? api.createGoal(site.id, goal) : api.updateGoal(site.id, { id, ...goal }));
   };
   const isEvent = draft.kind === 'event';
-  const unused = data?.events.filter((name) => !data.goals.some((goal) => goal.kind === 'event' && goal.target === name)) ?? [];
+  // An event picked gives its name to the goal, unless one was typed.
+  const suggest = (target: string) =>
+    setDraft({ ...draft, target, name: draft.name === '' || draft.name === fmt.event(draft.target) ? fmt.event(target) : draft.name });
+  const unused = [...new Set([...CLICKS, ...(data?.events ?? [])])].filter((name) => !data?.goals.some((goal) => goal.kind === 'event' && goal.target === name));
 
   return (
     <section className="card">
@@ -100,7 +103,7 @@ function Goals({ site, onGoals }: { site: SiteInfo; onGoals: () => void }) {
             <li key={goal.id}>
               <div>
                 <strong>{goal.name}</strong>
-                <p className="muted">{goal.kind === 'event' ? t.goalEvent : t.goalPage} · {goal.kind === 'page' ? fmt.path(goal.target) : goal.target}</p>
+                <p className="muted">{goal.kind === 'event' ? t.goalEvent : t.goalPage} · {goal.kind === 'page' ? fmt.path(goal.target) : fmt.event(goal.target)}</p>
               </div>
               <div className="people-actions">
                 <button type="button" disabled={busy} onClick={() => (setDraft(goal), setError(''))}>
@@ -136,12 +139,12 @@ function Goals({ site, onGoals }: { site: SiteInfo; onGoals: () => void }) {
             onChange={(e) => setDraft({ ...draft, target: e.target.value })}
           />
         </Field>
-        {/* The events already received, to pick from; one not sent yet can be typed. */}
+        {/* The clicks counted without code and the events already received; one not sent yet can be typed. */}
         {isEvent && unused.length > 0 && (
           <div className="filters" role="group" aria-label={t.goalReceived}>
             <span className="muted" aria-hidden="true">{t.goalReceived}</span>
             {unused.map((name) => (
-              <button key={name} type="button" className="chip" aria-pressed={draft.target === name} onClick={() => setDraft({ ...draft, target: name })}>{name}</button>
+              <button key={name} type="button" className="chip" aria-pressed={draft.target === name} onClick={() => suggest(name)}>{fmt.event(name)}</button>
             ))}
           </div>
         )}

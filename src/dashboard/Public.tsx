@@ -45,6 +45,7 @@ export function PublicSite({ token, tab }: { token: string; tab: string | undefi
             period={period}
             onPeriod={setPeriod}
             load={(chosen, filters) => api.sharedStats(token, chosen, filters)}
+            loadOrigins={(chosen, filters) => api.sharedOrigins(token, chosen, filters)}
           />
         ) : (
           <p className="center">{t.loading}</p>

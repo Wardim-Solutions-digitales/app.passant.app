@@ -12,8 +12,8 @@ one D1 database. Deploy it on your own account, free plan included.
 > **Status: phase 2 in progress.** Several sites on one instance, with a page
 > that shows them all; six periods from today to twelve months, each compared
 > with the one before; filters; goals; owners and viewers, invited by link; a
-> public link per site; CSV export. E-mail reports and the hosted service come
-> in later phases.
+> public link per site; CSV export. The hosted service comes in a later
+> phase.
 
 ## Deploy
 
@@ -60,7 +60,13 @@ name; the order chosen is kept in your browser. A site's page has its domain in
 the address (`#/site/example.com`), so it can be bookmarked; links with the
 site's number, made before 0.4.2, still work.
 
-Custom events:
+Clicks on a phone number, an email address or a WhatsApp number are counted
+without adding anything to the page. The script sends what kind of link it was,
+never the number or the address. Share buttons, which use the same kinds of
+link with nobody to write to, are left out, and a click your page already names
+with `passant('call')` is counted under that name only.
+
+For anything else, send a custom event:
 
 ```js
 passant('signup');
@@ -72,6 +78,17 @@ per site. Goals come first in the figures, for viewers and on the public link
 too, and a site without goals keeps showing its events. They are counted when
 the figures are read: a goal added today also counts the past, and changing or
 removing one loses nothing.
+
+Under the goals, **Where results come from** gives each source, campaign and
+entry page its own rate: of the visitors who came that way, how many reached a
+goal during that visit. Click a goal to look at it alone.
+
+A site that stops receiving visits is pointed out on **All sites** and on its
+own page: the script often disappears when a site is redesigned. How long
+Passant waits depends on the site: two whole days for one visited every day,
+about five for one that is empty at weekends, longer for a quiet one. A site
+with fewer than three days of visits in its last two weeks is never pointed
+out.
 
 To leave your own visits out, run this once in your browser's console on your
 site. The script only ever reads this flag; it never writes anything:
@@ -142,7 +159,8 @@ once applied.
   visitor cannot be followed from one UTC day to the next. Over several days,
   the figure is the sum of each day's visitors.
 - **Visit**: a visitor's events with less than 30 minutes between them.
-- **Bounce**: a visit with a single pageview and no custom event.
+- **Bounce**: a visit with a single pageview and no event, a click on a phone
+  number included.
 - **Goal**: the visitors who sent its event or read its page, each counted once
   a day. Someone who sends the form twice in a day is one visitor, and the
   table also says how many times it happened. The total of a site adds its
@@ -209,7 +227,7 @@ curl -H "Authorization: Bearer $PASSANT_KEY" "https://YOUR-PASSANT-HOST/api/v1/s
 | Call | Answer |
 |---|---|
 | `GET /api/v1/sites` | Each site: `domain`, `timezone`, and `firstDay`, the first day it has figures for (or `null`). |
-| `GET /api/v1/sites/<domain>/days` | One row per closed day: `visitors`, `sessions`, `pageviews`, `bounces`, `duration` (seconds, all visits together), `events`, and `byEvent`, each event name with its `count` and `visitors`. Days run from `firstDay` on, with zeros for a day without visits; the day in progress is never given. |
+| `GET /api/v1/sites/<domain>/days` | One row per closed day: `visitors`, `sessions`, `pageviews`, `bounces`, `duration` (seconds, all visits together), `events`, and `byEvent`, each event name with its `count` and `visitors` (`click:phone`, `click:email` and `click:whatsapp` are the clicks counted without code). Days run from `firstDay` on, with zeros for a day without visits; the day in progress is never given. |
 | `GET /api/v1/days` | The same days for every site at once, under `sites`, each with its `domain`, `timezone` and `firstDay`: one call for a tool that reads them all each morning. |
 | `GET /api/v1/sites/<domain>/breakdowns` | The totals, the events and the first 100 rows of each table (`page`, `entry`, `exit`, `referrer`, `utm_*`, `country`, `browser`, `os`, `device`, `event`) over the days asked. |
 
@@ -278,8 +296,8 @@ Two things to know:
 
 ## Security and privacy
 
-- The tracker sends the page path, the three `utm_` tags and the referring
-  site's host. Other query parameters and the URL fragment never leave the page.
+- The tracker sends the page path, the three `utm_` tags, the referring site's
+  host and, for a click that contacts the site, its kind. Other query parameters and the URL fragment never leave the page.
 - An event is refused when the browser says it comes from a page of another
   site, and each address is limited to 120 events per minute.
 - Per-request Worker logs are turned off, so Cloudflare does not keep visitors'

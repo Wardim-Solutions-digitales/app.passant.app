@@ -7,6 +7,29 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+Calls and e-mails counted without code, the rate of each source, and a word
+when a site goes quiet. No database change, and nothing to paste again: the
+script on your sites updates itself.
+
+### Added
+
+- Clicks on a phone number, an email address or a WhatsApp number are counted
+  without code, as `click:phone`, `click:email` and `click:whatsapp`. The number
+  or the address is never sent. A click the page already names with `passant()`
+  is not counted twice, and share buttons are left out.
+- These clicks are offered when choosing a goal, even before the first one.
+- "Where results come from", in a site's Events section, for viewers and on the
+  public link too: for each source, campaign and entry page, the visitors who
+  reached a goal and their conversion rate.
+- A site that stops receiving visits is pointed out on All sites and on its own
+  page. The wait depends on how often the site is usually visited.
+
+### Changed
+
+- A one-page visit with a click on a phone number, an email address or a
+  WhatsApp number is no longer a bounce, as with any event. On sites with such
+  links, the bounce rate goes down and the number of events up.
+
 ## [0.5.2] - 2026-12-15
 
 Goals: say which events and pages matter. Database change: `npm run deploy`
