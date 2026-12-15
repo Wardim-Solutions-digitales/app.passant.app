@@ -139,7 +139,9 @@ export async function acceptInvite(c: AppContext): Promise<Response> {
     // One transaction: if the same link is used twice at once, the second
     // account collides on the address and nothing of it is kept.
     await db.batch([
-      db.prepare('INSERT INTO users (email, password, created_at) VALUES (?, ?, ?)').bind(
+      // SQLite gives the number of someone removed to the next account: a random
+      // version keeps their old session from opening it.
+      db.prepare('INSERT INTO users (email, password, created_at, token_version) VALUES (?, ?, ?, 1 + abs(random() % 1000000000000))').bind(
         invite.email,
         await hashPassword(password, iterationsOf(c.env)),
         nowSeconds(),

@@ -203,6 +203,17 @@ describe('managing who has access', () => {
     expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM site_access').first('n')).toBe(0);
   });
 
+  it('does not open the next account with the session of someone removed', async () => {
+    const { owner, viewer } = await ownerAndViewer();
+    await call('/api/people/2', { cookie: owner, method: 'DELETE' });
+    const next = cookieOf(await accept(await invite(owner, { email: 'next@example.com' })));
+
+    // SQLite gave them the number of the person removed.
+    expect(await env.DB.prepare("SELECT id FROM users WHERE email = 'next@example.com'").first('id')).toBe(2);
+    expect((await me(next)).user?.email).toBe('next@example.com');
+    expect((await me(viewer)).user).toBeNull();
+  });
+
   it('does not let an owner remove themselves', async () => {
     const owner = await setup();
     expect(await errorOf(await call('/api/people/1', { cookie: owner, method: 'DELETE' }))).toEqual([400, 'self']);
