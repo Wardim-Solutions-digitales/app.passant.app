@@ -7,6 +7,28 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
+The database changes: the invitations table is remade, open invitations are kept.
+`npm run deploy` applies it.
+
+### Added
+
+- Three options for an instance that has such things, all off by default and read
+  at build time: `VITE_SIGN_UP_URL` and `VITE_FORGOT_URL` add their links to the
+  sign-in page, `VITE_HELP_EMAIL` says where to write when a domain is already
+  taken. The invitation page also says so when the server sent the link by email.
+- A server built on this one can send a link for the account menu, a message for
+  the top of the dashboard and a sentence for a refused site. This one sends none.
+- Tests with two organisations on one instance, which try every route of one on
+  what belongs to the other.
+
+### Fixed
+
+- Two organisations of one instance can invite the same address: the second
+  invitation no longer cancels the first. A self-hosted instance has a single
+  organisation and was not affected.
+
 ## [0.6.2] - 2026-12-15
 
 ### Security
@@ -293,7 +315,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.5.3...v0.6.0
