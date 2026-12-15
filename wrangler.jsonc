@@ -8,11 +8,11 @@
   "observability": { "logs": { "enabled": true, "invocation_logs": false } },
 
   // The dashboard and the tracker script are static assets: requests to them
-  // are free and never invoke the Worker. Only /api/* runs code.
+  // are free and never invoke the Worker. Only these paths run code.
   "assets": {
     "directory": "dist/client",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/mcp", "/.well-known/*"]
   },
 
   // No database_id on purpose: its absence is what makes `wrangler deploy` and

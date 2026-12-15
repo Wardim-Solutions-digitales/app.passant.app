@@ -6,7 +6,7 @@ import { t } from './i18n';
 const REFRESH_MS = 30_000;
 // A long period reads many stored days and hardly moves: refreshing it every
 // thirty seconds would spend the D1 rows a free plan may read in a day.
-const SLOW_REFRESH_MS = 300_000;
+export const SLOW_REFRESH_MS = 300_000;
 const SLOW: Period[] = ['last_month', '90d', '12m'];
 // A filtered read goes through the visits one by one: it is slow to refresh too.
 export const refreshOf = (period: Period, filtered = false) => (filtered || SLOW.includes(period) ? SLOW_REFRESH_MS : REFRESH_MS);

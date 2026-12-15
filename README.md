@@ -235,6 +235,42 @@ Days are the site's own, `YYYY-MM-DD`, `from` and `to` included, 400 days at
 most. A wrong key answers `401`, a site of another organisation or an unknown
 one `404`, a bad range `400`.
 
+## Letting an AI assistant read the figures
+
+Passant is also an MCP server, at `https://YOUR-PASSANT-HOST/mcp`: an assistant
+such as Claude can read the figures of your sites and write a client's monthly
+report from them. It uses an **API key** from the **Access** page. Give the
+assistant a key of its own, so that you can delete it alone.
+
+In Claude, add a custom connector with that address; in its request headers,
+choose `authorization` and enter `Bearer`, a space, then the key. In Claude Code:
+
+```bash
+claude mcp add --transport http passant https://YOUR-PASSANT-HOST/mcp --header "Authorization: Bearer $PASSANT_KEY"
+```
+
+| Tool | What it reads |
+|---|---|
+| `list_sites` | Every site, its first day, its goals, and whether it went quiet. |
+| `site_summary` | One site over a period: visitors, visits, goals and their rate, events, the period before, and the first 15 rows of each table. |
+| `result_origins` | For each source, campaign and entry page of a site, the visitors who reached a goal, or sent an event you name, and the rate. |
+| `compare_sites` | The headline figures of every site over the same period. |
+
+A period is one of the dashboard's, or any days up to 400. Whole months are
+compared with the whole months before.
+
+Good to know:
+
+- The tools only read. A key reads **every site** of the instance: do not hand it
+  to a client, who has the public link or a viewer account.
+- What the assistant reads is sent to the company that runs it. These are totals
+  per page, source or country, never one visitor's visit.
+- Page addresses, sources and event names are written by whoever visits a site,
+  so a visitor could hide a sentence meant for the assistant in one. Passant tells
+  the assistant to treat them as data. Stay careful if the same conversation can
+  also send messages or change things elsewhere.
+- Assistants that only accept a sign-in page, and no key, cannot connect yet.
+
 ## Forgotten password
 
 Everyone changes their own password under **Password**, in the round button at

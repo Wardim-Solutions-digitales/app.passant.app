@@ -9,6 +9,7 @@ import { MAY_READ, acceptInvite, acceptReset, cancelInvite, createInvite, create
 import { type AppEnv, DOMAIN, changePassword, currentUser, login, setup, signOut, text } from './auth';
 import { createGoal, deleteGoal, listGoals, updateGoal } from './goals';
 import { collect, normalizeDomain } from './ingest';
+import { mcp } from './mcp';
 import { deleteSite, filtersFrom, readShared, shareSite, sharedFigures, unshareSite, updateSite } from './sites';
 import { GOALS, type SiteRow, getOrigins, getOverview, getStats } from './stats';
 import { isTimezone } from './time';
@@ -166,3 +167,14 @@ app.get('/api/v1/sites/:domain/days', apiDays);
 app.get('/api/v1/sites/:domain/breakdowns', apiBreakdowns);
 
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
+
+// The same figures for an AI assistant, with the same keys (mcp.ts).
+app.use('/mcp', bodyLimit({ maxSize: 65_536, onError: (c) => c.text('payload too large', 413) }), secureHeaders(), async (c, next) => {
+  await next();
+  c.header('cache-control', 'no-store');
+});
+app.post('/mcp', mcp);
+// No stream to open and no session to close: the protocol asks for a 405.
+app.all('/mcp', (c) => c.body(null, 405, { allow: 'POST' }));
+// An assistant looks here for a sign-in page. Without this it would be served the dashboard.
+app.all('/.well-known/*', (c) => c.json({ error: 'not_found' }, 404));

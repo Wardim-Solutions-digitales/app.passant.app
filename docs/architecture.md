@@ -142,6 +142,13 @@ with its last four characters to tell keys apart. It reads every site of the
 organisation that made it, through the same queries as the dashboard, and
 writes nothing but the day it was last used, at most once a day.
 
+The MCP server (`/mcp`, `src/worker/mcp.ts`) gives an AI assistant the same
+figures with the same keys, through the functions the dashboard reads with, so
+the numbers are the same. It is stateless: each POST gets one JSON answer. It
+speaks the protocol versions that open with `initialize`; clients of the later,
+handshake-free version fall back to it. Requests with an `Origin` are refused,
+since no web page has business there.
+
 A forgotten password is handled with a reset link, which an owner makes for
 someone else or `npm run reset-link` makes from the command line. It needs no
 table: the token is the user id, an expiry (24 hours) and an HMAC of both and of

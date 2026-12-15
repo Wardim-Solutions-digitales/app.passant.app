@@ -5,6 +5,7 @@ import type { SiteSummary } from '../src/shared/types';
 
 const summary = (id: number, domain: string, visitors: number, events = 0): SiteSummary => ({
   site: { id, domain, timezone: 'UTC' },
+  range: { from: '2026-03-05', to: '2026-03-11' },
   live: 0,
   visitors,
   sessions: visitors,

@@ -22,7 +22,7 @@ type AppContext = Context<AppEnv>;
 const PREFIX = 'passant_';
 const MAX_KEYS = 20;
 // A little over a year: enough for a twelve-month report and the month before.
-const MAX_DAYS = 400;
+export const MAX_DAYS = 400;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -65,7 +65,7 @@ export async function deleteKey(c: AppContext): Promise<Response> {
 }
 
 /** The organisation a call's key belongs to, or the answer to send instead. */
-async function keyOrg(c: AppContext): Promise<number | Response> {
+export async function keyOrg(c: AppContext): Promise<number | Response> {
   const [, key] = /^Bearer (\S+)$/.exec(c.req.header('authorization') ?? '') ?? [];
   // shortcut: no rate limit on wrong keys, since a 256-bit key cannot be
   // guessed; add one if bad calls ever cost noticeable reads.
@@ -81,10 +81,9 @@ async function keyOrg(c: AppContext): Promise<number | Response> {
   return row.org_id;
 }
 
-const isDay = (value: string | undefined): value is string =>
-  value !== undefined && DAY.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+export const isDay = (value: unknown): value is string =>
+  typeof value === 'string' && DAY.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 
-/** The key's site named in the address, and the days asked for; or the answer to send instead. */
 /** The days asked for: real days, in order, 400 at most. */
 function rangeOf(c: AppContext): Range | Response {
   const from = c.req.query('from');
@@ -93,6 +92,7 @@ function rangeOf(c: AppContext): Range | Response {
   return { from, to };
 }
 
+/** The key's site named in the address, and the days asked for; or the answer to send instead. */
 async function siteAndRange(c: AppContext): Promise<{ site: SiteRow; from: string; to: string } | Response> {
   const org = await keyOrg(c);
   if (org instanceof Response) return org;
@@ -105,17 +105,17 @@ async function siteAndRange(c: AppContext): Promise<{ site: SiteRow; from: strin
   return { site, ...range };
 }
 
-/** The sites of an organisation, in domain order, with the first day each has figures for. */
-async function orgSites(db: D1Database, org: number) {
+/** The sites of an organisation, in domain order, with the first day each has figures for. `more` adds columns of `sites s`. */
+export async function orgSites<T = unknown>(db: D1Database, org: number, more = '') {
   const { results } = await db
     .prepare(
       `SELECT id, domain, timezone, rolled_day,
               MIN(COALESCE((SELECT MIN(day) FROM sessions WHERE site_id = s.id), '9999'),
-                  COALESCE((SELECT MIN(day) FROM stats_daily WHERE site_id = s.id AND dim = 'total'), '9999')) AS firstDay
+                  COALESCE((SELECT MIN(day) FROM stats_daily WHERE site_id = s.id AND dim = 'total'), '9999')) AS firstDay${more}
        FROM sites s WHERE org_id = ? ORDER BY domain`,
     )
     .bind(org)
-    .all<SiteRow & { firstDay: string }>();
+    .all<SiteRow & { firstDay: string } & T>();
   return results.map((s) => ({ ...s, firstDay: s.firstDay === '9999' ? null : s.firstDay }));
 }
 

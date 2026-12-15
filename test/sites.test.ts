@@ -101,6 +101,7 @@ describe('overview of every site', () => {
     expect(result.sites).toEqual([
       {
         site: { id: 1, domain: 'alpha.example', timezone: 'UTC' },
+        range: { from: '2026-03-05', to: '2026-03-11' },
         live: 0,
         visitors: 2,
         sessions: 2,
@@ -112,6 +113,7 @@ describe('overview of every site', () => {
       },
       {
         site: { id: 2, domain: 'beta.example', timezone: 'UTC' },
+        range: { from: '2026-03-05', to: '2026-03-11' },
         live: 1,
         visitors: 1,
         sessions: 1,

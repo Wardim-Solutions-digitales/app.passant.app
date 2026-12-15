@@ -124,7 +124,8 @@ export interface Row extends Metrics {
 
 export interface Stats extends Range {
   site: SiteInfo;
-  period: Period;
+  /** Null for days given as dates. */
+  period: Period | null;
   /** Visitors with an event in the last five minutes. */
   live: number;
   totals: Metrics;
@@ -188,6 +189,8 @@ export interface ApiKey {
 /** One site on the page that shows them all. */
 export interface SiteSummary {
   site: SiteInfo;
+  /** The days these figures cover, in the site's time zone. */
+  range: Range;
   live: number;
   visitors: number;
   sessions: number;
@@ -202,6 +205,7 @@ export interface SiteSummary {
 }
 
 export interface Overview {
-  period: Period;
+  /** Null for days given as dates. */
+  period: Period | null;
   sites: SiteSummary[];
 }

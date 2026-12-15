@@ -5,7 +5,7 @@ import { DIMENSIONS, type Dimension, type Filters, type GoalFigures, ORIGINS, ty
 import { Chart } from './Chart';
 import { Globe, type Mark } from './Globe';
 import { fmt, t } from './i18n';
-import { PageHead, Snippet, Tiles, refreshOf, usePolled } from './parts';
+import { PageHead, Snippet, Tiles, SLOW_REFRESH_MS, refreshOf, usePolled } from './parts';
 import { placeOf } from './places';
 
 /** The sections of a site, in the order of the bar. The first is the home of the site. */
@@ -314,7 +314,7 @@ function Detail({ stats, dims, narrow }: { stats: Stats; dims: Dimension[]; narr
 function OriginsCard({ stats, load, id }: { stats: Stats; load: () => Promise<Origins>; id: string }) {
   const { filters } = useContext(FilterContext);
   // It goes through the visits one by one, like a filter: refreshed as rarely.
-  const { data, stale, failed } = usePolled(id, load, refreshOf(stats.period, true));
+  const { data, stale, failed } = usePolled(id, load, SLOW_REFRESH_MS);
   const [picked, setPicked] = useState<Origin>('referrer');
   const named = (kind: 'event' | 'page') => {
     const value = filters[kind];

@@ -25,7 +25,7 @@ export interface SiteRow {
 export const GOALS = `(SELECT json_group_array(json_object('id', g.id, 'name', g.name, 'kind', g.kind, 'target', g.target))
   FROM goals g WHERE g.site_id = s.id) AS goals`;
 
-const goalsOf = (site: SiteRow) => JSON.parse(site.goals ?? '[]') as Goal[];
+export const goalsOf = (site: SiteRow) => JSON.parse(site.goals ?? '[]') as Goal[];
 const kindsOf = (goals: Goal[]) => GOAL_KINDS.filter((kind) => goals.some((goal) => goal.kind === kind));
 
 type Dim = Dimension | 'total' | 'hour';
@@ -83,9 +83,25 @@ const TOP = 100;
 
 const DAYS: Partial<Record<Period, number>> = { '7d': 7, '30d': 30, '90d': 90 };
 
+/** What figures are asked over: a named period, or any days. */
+export type Asked = Period | Range;
+
+const monthsBetween = (from: string, to: string) =>
+  (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
+
 /** The days a period covers today in a time zone, and the days to compare them with. */
-export function resolvePeriod(period: Period, timezone: string, now: number): Range & { previous: Range | null } {
+export function resolvePeriod(period: Asked, timezone: string, now: number): Range & { previous: Range | null } {
   const today = localParts(timezone, now).day;
+  if (typeof period === 'object') {
+    const { from } = period;
+    // Days to come would be compared with days that are over.
+    const to = period.to > today && from <= today ? today : period.to;
+    if (from === today) return { from, to, previous: null };
+    const next = shiftDay(to, 1);
+    const whole = from === monthStart(from) && next === monthStart(next);
+    const before = whole ? monthStart(from, -monthsBetween(from, next)) : shiftDay(from, -daysIn({ from, to }));
+    return { from, to, previous: { from: before, to: shiftDay(from, -1) } };
+  }
   if (period === 'today') return { from: today, to: today, previous: null };
   if (period === 'last_month') {
     const from = monthStart(today, -1);
@@ -100,7 +116,10 @@ export function resolvePeriod(period: Period, timezone: string, now: number): Ra
   return { from, to: today, previous: { from: shiftDay(from, -days), to: shiftDay(from, -1) } };
 }
 
-const stepOf = (period: Period): Step => (period === 'today' ? 'hour' : period === '12m' ? 'month' : 'day');
+const daysIn = ({ from, to }: Range) => (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+
+/** One point per hour for a single day, per month beyond about three months, else per day. */
+const stepOf = (range: Range): Step => (range.from === range.to ? 'hour' : daysIn(range) > 92 ? 'month' : 'day');
 
 /** The points of a chart: the 24 hours of a day, each day, or each month. */
 function ticksOf(step: Step, { from, to }: Range): string[] {
@@ -152,13 +171,13 @@ interface FirstDays {
 const visitsFrom = ({ visit, stored }: FirstDays) => (stored !== null && (visit === null || stored < visit) ? (visit ?? '') : null);
 
 /** The last day with a visit, and how many of the fourteen days up to the last stored one had any. `id` is the site. */
-const pulse = (id: string) => {
+export const pulse = (id: string) => {
   const days = `FROM stats_daily WHERE site_id = ${id} AND dim = 'total' AND visitors > 0`;
   const stored = `(SELECT day ${days} ORDER BY day DESC LIMIT 1)`;
   return `MAX(COALESCE((SELECT MAX(day) FROM sessions WHERE site_id = ${id}), ''), COALESCE(${stored}, '')) AS lastDay,
     (SELECT COUNT(DISTINCT day) ${days} AND day > date(${stored}, '-14 days')) AS busyDays`;
 };
-interface Pulse {
+export interface Pulse {
   lastDay: string;
   busyDays: number;
 }
@@ -170,15 +189,17 @@ interface Pulse {
  * hundred. That is two whole days for a site visited every day, five for one
  * that rests at weekends, and over a week for one visited every other day.
  */
-function quietSince({ lastDay, busyDays }: Pulse, today: string): string | null {
+export function quietSince({ lastDay, busyDays }: Pulse, today: string): string | null {
   if (lastDay === '' || busyDays < 3) return null;
   const silent = (Date.parse(today) - Date.parse(lastDay)) / 86_400_000 - 1;
   return (1 - busyDays / 15) ** silent < 0.01 ? lastDay : null;
 }
 
-export async function getStats(db: D1Database, site: SiteRow, period: Period, now: number, filters: Filters = {}): Promise<Stats> {
+const named = (period: Asked) => (typeof period === 'string' ? period : null);
+
+export async function getStats(db: D1Database, site: SiteRow, period: Asked, now: number, filters: Filters = {}): Promise<Stats> {
   const { from, to, previous } = resolvePeriod(period, site.timezone, now);
-  const step = stepOf(period);
+  const step = stepOf({ from, to });
 
   // A stored day is a sum, and only the visits themselves can be filtered: a
   // filtered read computes every figure from `sessions`, folded days included.
@@ -236,7 +257,7 @@ export async function getStats(db: D1Database, site: SiteRow, period: Period, no
 
   return {
     site: { id: site.id, domain: site.domain, timezone: site.timezone },
-    period,
+    period: named(period),
     from,
     to,
     live: (live!.results[0]?.live as number | undefined) ?? 0,
@@ -276,7 +297,7 @@ const DEEDS: readonly Dimension[] = GOAL_KINDS;
  * any goal; the other filters narrow the visits. A visit answers for what
  * happened during it, so this reads `sessions`, in a single pass.
  */
-export async function getOrigins(db: D1Database, site: SiteRow, period: Period, now: number, filters: Filters = {}): Promise<Origins> {
+export async function getOrigins(db: D1Database, site: SiteRow, period: Asked, now: number, filters: Filters = {}): Promise<Origins> {
   const { from, to } = resolvePeriod(period, site.timezone, now);
   const values: string[] = [];
   const match = (dim: Dimension, value: string) => MATCH[dim](`?${values.push(value) + 3}`);
@@ -407,21 +428,35 @@ const summary = (hourly: boolean, goals: string) => `
   UNION ALL SELECT 'live', '', COUNT(DISTINCT visitor), 0, 0 FROM sessions
     WHERE site_id = ?1 AND day IN (?3, ?5) AND last_ts >= ?6`;
 
+/** For a query on `sites s`: what `getOverview` needs of each site. */
+const SITE_COLUMNS = `s.id, s.domain, s.timezone, s.rolled_day, ${GOALS}, ${pulse('s.id')}`;
+
 /** The headline figures of every site the user may read, in name order. */
 export async function getOverview(db: D1Database, userId: number, period: Period, now: number): Promise<Overview> {
-  const { results: sites } = await db
+  const { results } = await db
     .prepare(
-      `SELECT s.id, s.domain, s.timezone, s.rolled_day, ${GOALS}, ${pulse('s.id')} FROM sites s
+      `SELECT ${SITE_COLUMNS} FROM sites s
        JOIN memberships m ON m.org_id = s.org_id
        WHERE m.user_id = ? AND ${MAY_READ} ORDER BY s.domain`,
     )
     .bind(userId)
     .all<SiteRow & Pulse>();
-  if (sites.length === 0) return { period, sites: [] };
+  return overviewOf(db, results, period, now);
+}
 
-  const step = stepOf(period);
-  const hourly = step === 'hour';
+/** The same for every site of an organisation, over a period or any days. */
+export async function getOrgOverview(db: D1Database, org: number, period: Asked, now: number): Promise<Overview> {
+  const { results } = await db.prepare(`SELECT ${SITE_COLUMNS} FROM sites s WHERE s.org_id = ? ORDER BY s.domain`).bind(org).all<SiteRow & Pulse>();
+  return overviewOf(db, results, period, now);
+}
+
+async function overviewOf(db: D1Database, sites: Array<SiteRow & Pulse>, period: Asked, now: number): Promise<Overview> {
+  if (sites.length === 0) return { period: named(period), sites: [] };
+
   const ranges = sites.map((site) => resolvePeriod(period, site.timezone, now));
+  // The same for every site, whose days can only differ by one at the edges.
+  const step = stepOf(ranges[0]!);
+  const hourly = step === 'hour';
   // One statement per site in one batch, which D1 counts as a single query.
   // shortcut: tested with fifty sites; page this list if it gets slow.
   const pieces = await db.batch<{ k: string; t: string; visitors: number; sessions: number; pageviews: number }>(
@@ -431,7 +466,7 @@ export async function getOverview(db: D1Database, userId: number, period: Period
   );
 
   return {
-    period,
+    period: named(period),
     sites: sites.map((site, i) => {
       const rowsOf = (k: string) => pieces[i]!.results.filter((row) => row.k === k);
       const days = rowsOf('total');
@@ -443,6 +478,7 @@ export async function getOverview(db: D1Database, userId: number, period: Period
       const sum = (key: 'visitors' | 'sessions' | 'pageviews') => days.reduce((total, row) => total + row[key], 0);
       return {
         site: { id: site.id, domain: site.domain, timezone: site.timezone },
+        range: { from: ranges[i]!.from, to: ranges[i]!.to },
         live: rowsOf('live')[0]?.visitors ?? 0,
         visitors: sum('visitors'),
         sessions: sum('sessions'),

@@ -80,6 +80,13 @@ export function People({ sites, me }: { sites: SiteInfo[]; me: string }) {
 
           <InviteForm sites={sites} onCreated={load} />
           <ApiKeys />
+          <section className="card">
+            <h2>{t.assistant}</h2>
+            <p className="muted">{t.assistantIntro}</p>
+            <Snippet code={`${location.origin}/mcp`} />
+            <p className="muted">{t.assistantHow}</p>
+            <p className="muted">{t.assistantNote}</p>
+          </section>
         </>
       )}
     </main>
