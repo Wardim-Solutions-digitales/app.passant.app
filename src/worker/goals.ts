@@ -7,7 +7,7 @@
 import type { Context } from 'hono';
 
 import type { Goal, GoalInput, GoalKind } from '../shared/types';
-import { type AppEnv, text } from './auth';
+import { type AppEnv, bodyOf, text } from './auth';
 import { normalizeDomain, normalizeEvent, normalizePath } from './ingest';
 import { ownSite } from './sites';
 
@@ -84,7 +84,7 @@ async function unlessTaken(c: AppContext, write: () => Promise<Response>): Promi
 
 /** The goal sent, its target written the way visits are stored, or the answer to send instead. */
 async function goalFrom(c: AppContext, domain: string): Promise<GoalInput | Response> {
-  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await bodyOf(c);
   const name = text(body.name);
   if (name.length < 1 || name.length > 60) return c.json({ error: 'goal_name' }, 400);
   const kind = body.kind as GoalKind;

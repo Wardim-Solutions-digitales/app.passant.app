@@ -177,6 +177,22 @@ describe('login throttling', () => {
     for (let i = 0; i < 7; i++) expect((await attempt(OWNER.password)).status).toBe(200);
   });
 
+  it('does not let one machine lock the owner out, however often it is refused', async () => {
+    await setup();
+    for (let i = 0; i < 60; i++) await attempt('wrong password', OWNER.email, '198.51.100.1');
+    expect((await attempt(OWNER.password)).status).toBe(200);
+    // What is refused is not written down: it would cost more with each try.
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM login_failures').first('n')).toBe(15);
+  });
+
+  it('takes a whole IPv6 network for one machine', async () => {
+    await setup();
+    for (let i = 0; i < 60; i++) await attempt('wrong password', OWNER.email, `2001:db8:1:2::${i.toString(16)}`);
+    expect((await attempt(OWNER.password)).status).toBe(200);
+    expect((await attempt(OWNER.password, OWNER.email, '2001:0db8:0001:0002:ffff:1:2:3')).status).toBe(429);
+    expect((await attempt(OWNER.password, OWNER.email, '2001:db8:1:3::1')).status).toBe(200);
+  });
+
   it('locks an address that sprays many accounts', async () => {
     await setup();
     for (let i = 0; i < 20; i++) await attempt('wrong password', `user${i}@example.com`);
@@ -215,5 +231,22 @@ describe('password stretching in the browser', () => {
     const key = await stretchPassword(OWNER.email, OWNER.password);
     expect(await stretchPassword('other@example.com', OWNER.password)).not.toBe(key);
     expect(await stretchPassword(OWNER.email, `${OWNER.password}!`)).not.toBe(key);
+  });
+});
+
+describe('what a stranger may send', () => {
+  it('is refused, not failed on, when it is not an object', async () => {
+    await setup();
+    for (const path of ['/api/login', '/api/invites/open', '/api/invites/accept', '/api/reset/open', '/api/reset', '/api/share/site', '/api/share/stats']) {
+      expect((await call(path, { body: null })).status, path).toBeLessThan(500);
+    }
+  });
+
+  it('cannot put a link or a second address in the place of one', async () => {
+    const cookie = await setup();
+    for (const email of ['https://evil.example/win@x.example', 'n1<victim@example.com>', 'a,b@example.com', 'a@x.example/win']) {
+      expect((await call('/api/invites', { cookie, body: { email, role: 'owner' } })).status, email).toBe(400);
+    }
+    expect((await call('/api/invites', { cookie, body: { email: "o'neil+web_1@sub.example.com", role: 'owner' } })).status).toBe(200);
   });
 });

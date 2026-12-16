@@ -7,7 +7,7 @@ import type { Context } from 'hono';
 
 import { DIMENSIONS, type Dimension, type Filters, PERIODS, type Period } from '../shared/types';
 import { owner } from './access';
-import { type AppEnv, text } from './auth';
+import { type AppEnv, bodyOf, sourceOf, text } from './auth';
 import { GOALS, type SiteRow, type getOrigins, type getStats } from './stats';
 import { isTimezone, localParts, shiftDay } from './time';
 import { hex } from './visitor';
@@ -15,7 +15,6 @@ import { hex } from './visitor';
 type AppContext = Context<AppEnv>;
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
-const bodyOf = async (c: AppContext) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
 
 /** A site of the signed-in owner's organisation, or the answer to send instead. */
 export async function ownSite(c: AppContext): Promise<{ id: number; domain: string; rolled_day: string } | Response> {
@@ -46,8 +45,7 @@ export async function updateSite(c: AppContext): Promise<Response> {
 export async function eraseSite(db: D1Database, id: number): Promise<void> {
   // shortcut: every deleted row counts as a D1 write (100,000 a day on the free
   // plan), so a site with a very long history may need a quieter day; batch by
-  // day if that ever bites. Isolates that cached the site (ingest.ts, one minute)
-  // can still store a few visits under its id; they are never read.
+  // day if that ever bites.
   await db.batch(
     ['sessions', 'stats_daily', 'site_access', 'goals', 'sites'].map((table) =>
       db.prepare(`DELETE FROM ${table} WHERE ${table === 'sites' ? 'id' : 'site_id'} = ?`).bind(id),
@@ -81,8 +79,7 @@ export async function unshareSite(c: AppContext): Promise<Response> {
 
 /** The site a public link opens, after a per-address brake: the link needs no account. */
 async function sharedSite(c: AppContext, token: unknown): Promise<SiteRow | Response> {
-  const ip = c.req.header('cf-connecting-ip') ?? '';
-  if (c.env.EVENTS && !(await c.env.EVENTS.limit({ key: `share:${ip}` })).success) return c.json({ error: 'too_many_requests' }, 429);
+  if (c.env.EVENTS && !(await c.env.EVENTS.limit({ key: `share:${sourceOf(c)}` })).success) return c.json({ error: 'too_many_requests' }, 429);
   const value = typeof token === 'string' && /^[0-9a-f]{64}$/.test(token) ? token : null;
   const site = value
     ? await c.env.DB.prepare(`SELECT s.id, s.domain, s.timezone, s.rolled_day, ${GOALS} FROM sites s WHERE s.share_token = ?`).bind(value).first<SiteRow>()

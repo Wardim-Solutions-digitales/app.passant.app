@@ -9,7 +9,7 @@ function stats(): Stats {
   const breakdowns = Object.fromEntries(DIMENSIONS.map((dim) => [dim, []])) as unknown as Stats['breakdowns'];
   breakdowns.page = [{ val: '/pricing', ...metrics(3) }];
   breakdowns.event = [{ val: 'quote', ...metrics(1) }];
-  breakdowns.utm_campaign = [{ val: '=HYPERLINK("http://evil.example")', ...metrics(1) }, { val: 'spring, "sale"', ...metrics(1) }];
+  breakdowns.utm_campaign = [{ val: '=HYPERLINK("http://evil.example")', ...metrics(1) }, { val: 'spring, "sale"', ...metrics(1) }, { val: 'a;=1+1;@x', ...metrics(1) }];
   return {
     site: { id: 1, domain: 'example.com', timezone: 'UTC' },
     period: '7d',
@@ -48,5 +48,7 @@ describe('the CSV export', () => {
   it('quotes commas and quotes, and keeps a spreadsheet from running what a visitor typed', () => {
     expect(lines()).toContain(`utm_campaign,"'=HYPERLINK(""http://evil.example"")",1,1,2,0,60`);
     expect(lines()).toContain('utm_campaign,"spring, ""sale""",1,1,2,0,60');
+    // Many spreadsheets also split at semicolons.
+    expect(lines()).toContain("utm_campaign,a;'=1+1;'@x,1,1,2,0,60");
   });
 });

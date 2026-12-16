@@ -24,7 +24,7 @@ function cell(value: string | number | undefined): string {
   if (value === undefined) return '';
   let text = String(value);
   // Referrers, UTM tags and event names come from visitors: a spreadsheet must
-  // not take one for a formula.
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  // not take one for a formula. Many of them also split at semicolons.
+  text = text.replace(/(^|[;\t\r\n])(?=[=+\-@\t\r])/g, "$1'");
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }

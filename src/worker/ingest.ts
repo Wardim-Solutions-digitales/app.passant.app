@@ -26,7 +26,7 @@ const MAX_LISTED = 100;
 // ?1 site  ?2 local day  ?3 visitor  ?4 now  ?5 local hour  ?6 path
 // ?7 referrer  ?8-?10 utm  ?11 country  ?12 browser  ?13 os  ?14 device
 // ?15 1 for a pageview, 0 for a custom event  ?16 event name
-// ?17 visitor hash under yesterday's salt  ?18 previous local day
+// ?17 visitor hash under yesterday's salt  ?18 previous local day  ?19 domain
 //
 // The open session may have started yesterday (local day ?18) or under
 // yesterday's salt (?17); either way it is continued under its own key.
@@ -48,7 +48,8 @@ FROM (SELECT 1) LEFT JOIN (
   WHERE site_id = ?1 AND day IN (?2, ?18) AND visitor IN (?3, ?17) AND last_ts >= ?4 - ${SESSION_GAP}
   ORDER BY last_ts DESC LIMIT 1
 ) AS open
-WHERE true
+-- Not for a site deleted since it was looked up: its number may be another site's by now.
+WHERE EXISTS (SELECT 1 FROM sites WHERE id = ?1 AND domain = ?19)
 ON CONFLICT (site_id, day, visitor, start_ts) DO UPDATE SET
   last_ts = MAX(last_ts, excluded.last_ts),
   exit_path = CASE WHEN excluded.pageviews = 1 THEN excluded.exit_path ELSE exit_path END,
@@ -160,7 +161,7 @@ export async function collect(db: D1Database, request: Request, nowMs: number): 
   const utm = (key: string) => clamp(url.searchParams.get(key) ?? '', MAX_TAG);
   const country = (request.cf?.country as string | undefined) ?? '';
 
-  await db
+  const stored = await db
     .prepare(UPSERT)
     .bind(
       site.id,
@@ -181,8 +182,13 @@ export async function collect(db: D1Database, request: Request, nowMs: number): 
       name,
       previousVisitor,
       shiftDay(local.day, -1),
+      domain,
     )
     .run();
+  if (!stored.meta.changes) {
+    sites.delete(domain);
+    return reply(404, `site not registered: ${domain}`);
+  }
 
   return reply(204);
 }

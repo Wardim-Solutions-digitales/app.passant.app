@@ -6,7 +6,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { DIMENSIONS, type Me, PERIODS, type Period, type Role, type SiteInfo } from '../shared/types';
 import { apiAllDays, apiBreakdowns, apiDays, apiSites, createKey, deleteKey, listKeys } from './api';
 import { MAY_READ, acceptInvite, acceptReset, cancelInvite, createInvite, createReset, listPeople, owner, readInvite, readReset, removePerson, updatePerson } from './access';
-import { type AppEnv, DOMAIN, changePassword, currentUser, login, setup, signOut, text } from './auth';
+import { type AppEnv, DOMAIN, bodyOf, changePassword, currentUser, login, setup, signOut, sourceOf, text } from './auth';
 import { createGoal, deleteGoal, listGoals, updateGoal } from './goals';
 import { collect, domainFrom } from './ingest';
 import { mcp } from './mcp';
@@ -23,8 +23,7 @@ app.use('/api/*', bodyLimit({ maxSize: 4096, onError: (c) => c.text('payload too
 app.post('/api/e', async (c) => {
   // A per-address brake on floods. The counter lives in Cloudflare's memory
   // for a minute; nothing about the address is stored.
-  const ip = c.req.header('cf-connecting-ip') ?? '';
-  if (c.env.EVENTS && !(await c.env.EVENTS.limit({ key: ip })).success) {
+  if (c.env.EVENTS && !(await c.env.EVENTS.limit({ key: sourceOf(c) })).success) {
     return c.text('too many requests', 429, { 'cache-control': 'no-store' });
   }
   return collect(c.env.DB, c.req.raw, Date.now());
@@ -70,7 +69,7 @@ app.post('/api/sites', async (c) => {
   const who = await owner(c);
   if (who instanceof Response) return who;
 
-  const body = (await c.req.json().catch(() => ({}))) as { domain?: unknown; timezone?: unknown };
+  const body = await bodyOf(c);
   const domain = domainFrom(text(body.domain));
   const timezone = text(body.timezone);
   if (!DOMAIN.test(domain)) return c.json({ error: 'domain' }, 400);

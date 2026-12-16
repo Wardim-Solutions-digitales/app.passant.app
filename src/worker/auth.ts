@@ -105,14 +105,30 @@ export async function currentUser(c: AppContext): Promise<User | null> {
 
 // ── First-run setup ─────────────────────────────────────────────────────────
 
-export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Narrower than the standard: an address is shown in emails to other people, where it must not read as a link or as two.
+export const EMAIL = /^[^\s@/\\:;,<>()[\]"]+@[^\s@/\\:;,<>()[\]"]+\.[^\s@/\\:;,<>()[\]"]+$/;
 export const DOMAIN = /^(localhost|[a-z0-9-]+(\.[a-z0-9-]+)+)$/;
 
 export const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
+/** What was sent, as an object whatever it is: nothing, not JSON, and `null` are all an empty one. */
+export const bodyOf = async (c: AppContext) => ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+
+/** Who is asking: the address, or in IPv6 its /64 network, as one machine is given a whole one. */
+export function sourceOf(c: AppContext): string {
+  const ip = c.req.header('cf-connecting-ip') ?? '';
+  if (!ip.includes(':')) return ip;
+  const [head, tail] = ip.split('::').map((part) => (part ? part.split(':') : []));
+  const zeros = tail ? Array<string>(Math.max(0, 8 - head!.length - tail.length)).fill('0') : [];
+  return [...head!, ...zeros, ...(tail ?? [])]
+    .slice(0, 4)
+    .map((group) => Number.parseInt(group, 16).toString(16))
+    .join(':');
+}
+
 /** Create the owner, their organisation and the first site. Works only once. */
 export async function setup(c: AppContext): Promise<Response> {
-  const body = (await c.req.json().catch(() => ({}))) as Partial<Record<keyof SetupInput, unknown>>;
+  const body = (await bodyOf(c)) as Partial<Record<keyof SetupInput, unknown>>;
   const email = text(body.email).toLowerCase();
   const password = typeof body.password === 'string' ? body.password : '';
   const domain = normalizeDomain(text(body.domain));
@@ -163,28 +179,26 @@ let decoy: Promise<string> | undefined;
 async function attempt(c: AppContext, secret: string, email: string): Promise<{ now: number; nonce: number } | Response> {
   const db = c.env.DB;
   // The address is only ever stored as a keyed hash.
-  const ip = c.req.header('cf-connecting-ip') ?? '';
-  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(`${secret}\n${ip}`));
+  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(`${secret}\n${sourceOf(c)}`));
   const ipKey = `i:${hex(new Uint8Array(digest, 0, 8))}`;
   const emailKey = `e:${email}`;
   const pairKey = `p:${email}|${ipKey}`;
 
-  // The attempt is recorded before the password is checked, in the same
-  // transaction as the count, so parallel guesses cannot all slip under the limit.
+  // Recorded before the password is checked, and counted in the same statement, so
+  // parallel guesses cannot all slip under the limit. What is refused is not
+  // recorded: one machine could otherwise use up the limit of an account, and
+  // each refusal would cost more than the one before.
   const now = Math.floor(Date.now() / 1000);
   const nonce = crypto.getRandomValues(new Uint32Array(1))[0]!;
-  const record = db.prepare('INSERT INTO login_failures (key, ts, nonce) VALUES (?, ?, ?)');
-  const count = db.prepare('SELECT COUNT(*) AS n FROM login_failures WHERE key = ? AND ts > ?');
-  const results = await db.batch<{ n: number }>([
-    record.bind(pairKey, now, nonce),
-    record.bind(ipKey, now, nonce),
-    record.bind(emailKey, now, nonce),
-    count.bind(pairKey, now - WINDOW),
-    count.bind(ipKey, now - WINDOW),
-    count.bind(emailKey, now - WINDOW),
-  ]);
-  const [pair = 0, address = 0, account = 0] = results.slice(3).map((result) => result.results[0]?.n ?? 0);
-  if (pair > MAX_FAILURES_PER_PAIR || address > MAX_FAILURES_PER_IP || account > MAX_FAILURES_PER_EMAIL) {
+  const below = (param: string, most: number) => `(SELECT COUNT(*) FROM login_failures WHERE key = ${param} AND ts > ?4 - ${WINDOW}) < ${most}`;
+  const recorded = await db
+    .prepare(
+      `INSERT INTO login_failures (key, ts, nonce) SELECT column1, ?4, ?5 FROM (VALUES (?1), (?2), (?3))
+       WHERE ${below('?1', MAX_FAILURES_PER_PAIR)} AND ${below('?2', MAX_FAILURES_PER_IP)} AND ${below('?3', MAX_FAILURES_PER_EMAIL)}`,
+    )
+    .bind(pairKey, ipKey, emailKey, now, nonce)
+    .run();
+  if (!recorded.meta.changes) {
     c.header('retry-after', String(WINDOW));
     return c.json({ error: 'too_many_attempts' }, 429);
   }
@@ -195,7 +209,7 @@ const forgive = (db: D1Database, tried: { now: number; nonce: number }) =>
   db.prepare('DELETE FROM login_failures WHERE ts = ? AND nonce = ?').bind(tried.now, tried.nonce);
 
 export async function login(c: AppContext): Promise<Response> {
-  const body = (await c.req.json().catch(() => ({}))) as { email?: unknown; password?: unknown };
+  const body = await bodyOf(c);
   const email = text(body.email).toLowerCase().slice(0, 255);
   const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
 
@@ -230,7 +244,7 @@ export async function login(c: AppContext): Promise<Response> {
 export async function changePassword(c: AppContext): Promise<Response> {
   const user = await currentUser(c);
   if (!user) return c.json({ error: 'unauthorized' }, 401);
-  const body = (await c.req.json().catch(() => ({}))) as { current?: unknown; password?: unknown };
+  const body = await bodyOf(c);
   const current = typeof body.current === 'string' ? body.current.slice(0, 200) : '';
   // As at setup: the dashboard sends stretched keys, this guards direct calls.
   const password = typeof body.password === 'string' ? body.password : '';

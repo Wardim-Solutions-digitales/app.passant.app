@@ -10,7 +10,7 @@
 import type { Context } from 'hono';
 
 import type { Invite, People, Person, Role } from '../shared/types';
-import { type AppEnv, EMAIL, type User, cookieSecret, currentUser, hashPassword, iterationsOf, signIn, text } from './auth';
+import { type AppEnv, EMAIL, type User, bodyOf, cookieSecret, currentUser, hashPassword, iterationsOf, signIn, text } from './auth';
 import { RESET_TTL, checkResetToken, parseResetToken, resetToken } from './reset-token';
 import { hex } from './visitor';
 
@@ -23,7 +23,6 @@ const INVITE_TTL = 7 * 24 * 60 * 60;
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 const sha256 = async (value: string) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))));
-const bodyOf = async (c: AppContext) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
 
 /** The signed-in owner and their organisation, or the answer to send instead. */
 export async function owner(c: AppContext): Promise<{ user: User; org: number } | Response> {

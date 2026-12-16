@@ -10,7 +10,7 @@
 import type { Context } from 'hono';
 
 import { owner } from './access';
-import { type AppEnv, text } from './auth';
+import { type AppEnv, bodyOf, text } from './auth';
 import { normalizeDomain } from './ingest';
 import type { Range } from '../shared/types';
 import { type SiteRow, getBreakdowns, getDays, getDaysOfSites } from './stats';
@@ -42,7 +42,7 @@ export async function listKeys(c: AppContext): Promise<Response> {
 export async function createKey(c: AppContext): Promise<Response> {
   const who = await owner(c);
   if (who instanceof Response) return who;
-  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown };
+  const body = await bodyOf(c);
   const name = text(body.name);
   if (name.length < 1 || name.length > 60) return c.json({ error: 'name' }, 400);
 

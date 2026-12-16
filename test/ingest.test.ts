@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
+import { eraseSite } from '../src/worker/sites';
 import { CHROME, IPHONE, call, hit, metered, seedSite, sessionsOf } from './helpers';
 
 describe('event validation', () => {
@@ -30,6 +31,20 @@ describe('event validation', () => {
     const site = await seedSite();
     await hit({ ...site, domain: `www.${site.domain}` }, { at: '2026-03-10T10:00:00Z' });
     expect(await sessionsOf(site)).toHaveLength(1);
+  });
+
+  it('stores nothing for a deleted site, whose number the next site is given', async () => {
+    const site = await seedSite();
+    await hit(site, { at: '2026-03-10T10:00:00Z' });
+    await eraseSite(env.DB, site.id);
+    const next = await seedSite();
+    expect(next.id).toBe(site.id);
+    expect((await hit(site, { at: '2026-03-10T10:00:10Z', path: '/private' })).status).toBe(404);
+    expect(await sessionsOf(next)).toEqual([]);
+    // Followed again at once, under another number.
+    await env.DB.prepare("INSERT INTO sites (org_id, domain, timezone, created_at) SELECT org_id, ?, 'UTC', 0 FROM sites WHERE id = ?").bind(site.domain, next.id).run();
+    expect((await hit(site, { at: '2026-03-10T10:00:20Z' })).status).toBe(204);
+    expect(await sessionsOf(next)).toEqual([]);
   });
 
   it('refuses an event that a page of another website sends', async () => {
