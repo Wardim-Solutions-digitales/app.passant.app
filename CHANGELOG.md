@@ -7,6 +7,25 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-16
+
+Nothing to change in the database.
+
+### Security
+
+- For up to a minute after a site was deleted, its visits could be stored for the
+  next site added, which is given the same number. They are now refused.
+- One machine could keep an owner from signing in, by failing on their address often
+  enough. Attempts that are refused no longer count, and each limit on a network
+  address now covers a whole IPv6 network.
+- An address that contains a link or a second address is refused.
+- In the CSV export, what a visitor typed after a semicolon can no longer start a
+  formula.
+
+### Fixed
+
+- A request whose body is `null` is refused instead of failing.
+
 ## [0.7.0] - 2026-12-15
 
 The database changes: the invitations table is remade, open invitations are kept.
@@ -315,7 +334,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.0...v0.6.1
