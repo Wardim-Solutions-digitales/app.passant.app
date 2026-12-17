@@ -7,6 +7,17 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-17
+
+Nothing to change in the database.
+
+### Security
+
+- A dashboard opened at its `http://` address now moves to `https://` before it
+  shows anything, so a password is never typed on a page without encryption.
+  Cloudflare serves these pages without running the Worker, which is why the page
+  does it itself. Addresses on this computer (`localhost`) stay as they are.
+
 ## [0.8.0] - 2026-12-17
 
 The database changes: sites get a column for their name. `npm run deploy` applies it.
