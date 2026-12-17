@@ -7,6 +7,16 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-17
+
+Nothing to change in the database.
+
+### Added
+
+- A site that never had a visit shows its first steps on its page: the line to
+  paste, the installation check, and for owners a link to choose a goal. They go
+  away with the first visit.
+
 ## [0.9.1] - 2026-12-17
 
 Nothing to change in the database.
