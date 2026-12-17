@@ -43,6 +43,16 @@ describe('arrange', () => {
     expect(domains(arrange(goals, { by: 'goals', desc: true }, ''))).toEqual(['atelier.example', 'boulangerie-martin.example', 'garage-lambert.example']);
   });
 
+  it('sorts by how visitors moved against the period before, the sites without a comparison last', () => {
+    const then = (s: SiteSummary, visitors: number | null): SiteSummary => ({ ...s, previous: visitors === null ? null : { visitors, sessions: 0, pageviews: 0, events: 0, goals: null } });
+    // 30 from 20 is +50 %; 50 from 100 is -50 %; 30 from nothing has no comparison.
+    const moved = [then(list[0]!, 20), then(list[1]!, 100), then(list[2]!, null)];
+    expect(domains(arrange(moved, { by: 'change', desc: true }, ''))).toEqual(['garage-lambert.example', 'boulangerie-martin.example', 'atelier.example']);
+    expect(domains(arrange(moved, { by: 'change', desc: false }, ''))).toEqual(['boulangerie-martin.example', 'garage-lambert.example', 'atelier.example']);
+    // A site that had no visitor before rose more than any other.
+    expect(domains(arrange([then(list[0]!, 20), then(list[1]!, 0)], { by: 'change', desc: true }, ''))[0]).toBe('boulangerie-martin.example');
+  });
+
   it('keeps the sites whose name holds the search, whatever the case', () => {
     expect(domains(arrange(list, { by: 'name', desc: false }, '  BOUL '))).toEqual(['boulangerie-martin.example']);
     expect(arrange(list, { by: 'name', desc: false }, 'nothing')).toEqual([]);

@@ -40,7 +40,7 @@ export function Overview(props: {
   const before = (figure: (s: SiteSummary) => number | null | undefined, among = sites) =>
     comparable ? among.reduce((total, s) => total + (figure(s) ?? 0), 0) : null;
   const shown = arrange(sites, sort, search);
-  const sortLabel: Record<SortBy, string> = { name: t.sortName, visitors: t.visitors, sessions: t.visits, pageviews: t.pageviews, goals: t.goal, events: t.event };
+  const sortLabel: Record<SortBy, string> = { name: t.sortName, visitors: t.visitors, change: t.sortChange, sessions: t.visits, pageviews: t.pageviews, goals: t.goal, events: t.event };
   const order = sort.by === 'name' ? (sort.desc ? t.orderZA : t.orderAZ) : sort.desc ? t.orderHigh : t.orderLow;
 
   return (
@@ -100,7 +100,7 @@ export function Overview(props: {
                   // A figure reads best from the highest; a name from A.
                   onChange={(e) => pick({ by: e.target.value as SortBy, desc: e.target.value !== 'name' })}
                 >
-                  {SORTS.filter((by) => by !== 'goals' || withGoals.length > 0 || sort.by === by).map((by) => (
+                  {SORTS.filter((by) => (by !== 'goals' || withGoals.length > 0) && (by !== 'change' || sites.some((s) => s.previous)) || sort.by === by).map((by) => (
                     <option key={by} value={by}>{sortLabel[by]}</option>
                   ))}
                 </select>
