@@ -7,6 +7,18 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-17
+
+The database changes: sites get a column for their name. `npm run deploy` applies it.
+
+### Added
+
+- A site can have a name, such as the client it is for: given when it is added or
+  later in its settings, up to 80 characters. It shows under the domain on **All
+  sites** and on the site's page, and the search and the site switcher find it.
+  Anyone who can read the site sees it, through its public link too.
+- `GET /api/v1/sites` and the `list_sites` tool give each site's `name`, or `null`.
+
 ## [0.7.1] - 2026-12-16
 
 Nothing to change in the database.
