@@ -7,6 +7,18 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-17
+
+`npm run deploy` adds two tables, `favorites` and `site_icons`.
+
+### Added
+
+- A star on each site: a person's favourite sites come first in All sites and in the site
+  switcher. Each person has their own, viewers included.
+- Each site's own icon before its name. Once a week the hourly task opens the site's home
+  page from the instance and keeps the icon it names, up to 100 kB; the dashboard asks only
+  the instance for it. A site without one keeps its coloured initial.
+
 ## [0.10.0] - 2026-12-17
 
 Nothing to change in the database.
