@@ -7,6 +7,16 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-17
+
+Nothing to change in the database.
+
+### Changed
+
+- The monthly report in Claude gives the change in visitors against the month before, in
+  percent. `site_summary` computes it for each figure (`previous.changePercent`), null when the
+  figure was zero before, so the assistant quotes it instead of working it out.
+
 ## [0.12.1] - 2026-12-17
 
 Nothing to change in the database.
@@ -511,7 +521,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.2...HEAD
+[0.12.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.11.1...v0.11.2
