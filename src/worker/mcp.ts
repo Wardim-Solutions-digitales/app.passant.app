@@ -27,7 +27,7 @@ Read the figures this way:
 - "visitors" are counted once per day. Over several days it is the sum of the daily figures, so never call it unique people over the period.
 - A goal's "visitors" are counted once per day too; "times" counts every time it was reached.
 - click:phone, click:email and click:whatsapp are clicks on a link. A click is not a call made or a message sent.
-- "previous" is the period just before, over as many days or whole months. It is null when the site was not followed for all of it: say there is no comparison, never that the traffic grew from nothing.
+- "previous" is the period just before, over as many days or whole months. It is null when the site was not followed for all of it: say there is no comparison, never that the traffic grew from nothing. Its "changePercent" is how each figure moved since, already computed: quote it rather than working it out; null means it was zero before.
 - "firstDay" is the first day a site was followed. Before it nothing was measured: when it falls inside the period, say the figures start that day, and never write that the site had no visits before.
 - Today is still in progress. Small numbers make rates that prove little: say so.
 - Days imported from another tool keep its way of counting a visit, sometimes a whole day long. An average visit length of many minutes is a sign of it: do not quote it.
@@ -83,6 +83,8 @@ async function siteOf({ db, org, args }: Call): Promise<SiteRow> {
 
 const round = (value: number) => Math.round(value * 10) / 10;
 const percent = (part: number, whole: number) => (whole > 0 ? round((part / whole) * 100) : 0);
+/** How a figure moved, in percent; null from zero, which no percent can say. */
+const changePercent = (now: number, then: number) => (then > 0 ? Math.round((now / then - 1) * 100) : null);
 // An empty source is a visit that came without one.
 const valueOf = (dim: string, val: string) => (dim === 'referrer' && val === '' ? '(direct)' : val);
 /** The tables that have rows, each cut to its first ones. */
@@ -159,6 +161,12 @@ const TOOLS = [
           visits: before.sessions,
           pageviews: before.pageviews,
           goalVisitors: before.goals,
+          changePercent: {
+            visitors: changePercent(visitors, before.visitors),
+            visits: changePercent(sessions, before.sessions),
+            pageviews: changePercent(pageviews, before.pageviews),
+            goalVisitors: changePercent(stats.goals.reduce((sum, goal) => sum + goal.visitors, 0), before.goals),
+          },
         },
         quietSince: stats.quietSince,
         series: { per: stats.step, points: followed },
@@ -253,7 +261,7 @@ function reportOf(args: Record<string, unknown>): string {
 
 Then write the report ${language ? `in ${language}` : 'in the language you write in with me'}, in these eight lines, one page at most:
 1. The period: the exact dates.
-2. Visitors: one figure, with the month before next to it.
+2. Visitors: one figure, with the month before and the change in percent next to it.
 3. Where they came from: the three first sources.
 4. The most read pages: three, named plainly from their address.
 5. Requests received: each goal, with the visitors who reached it, its rate, and the sources that brought them.

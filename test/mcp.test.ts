@@ -101,6 +101,7 @@ describe('the monthly report', () => {
     for (const tool of ['list_sites', 'site_summary', 'result_origins']) expect(words).toContain(tool);
     expect(words).toContain('in French');
     expect(words).toContain('8. What we propose');
+    expect(words).toContain('2. Visitors: one figure, with the month before and the change in percent next to it');
   });
 
   it('takes the month before this one when none is given', async () => {
@@ -144,7 +145,8 @@ describe('the tools', () => {
       averageVisitSeconds: 30,
       goals: [{ name: 'Calls', visitors: 1, conversionRatePercent: 50, times: 1 }],
       events: [{ name: 'click:phone', times: 1, visitors: 1 }],
-      previous: { from: before, visitors: 1, goalVisitors: 0 },
+      // 2 visitors from 1 is +100 %; no goal reached before gives no percent, never a jump from nothing.
+      previous: { from: before, visitors: 1, goalVisitors: 0, changePercent: { visitors: 100, visits: 100, pageviews: 100, goalVisitors: null } },
     });
     expect(named.tables.referrer).toEqual([
       { value: '(direct)', visitors: 1, pageviews: 1 },
