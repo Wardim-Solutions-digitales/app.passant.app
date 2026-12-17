@@ -73,7 +73,7 @@ function whenOf({ args, now }: Call): Asked {
 async function siteOf({ db, org, args }: Call): Promise<SiteRow> {
   const domain = typeof args.domain === 'string' ? normalizeDomain(args.domain.replace(/^https?:\/\//i, '').replace(/[/?#].*$/, '')) : '';
   const site = await db
-    .prepare(`SELECT s.id, s.domain, s.timezone, s.rolled_day, ${GOALS} FROM sites s WHERE s.domain = ? AND s.org_id = ?`)
+    .prepare(`SELECT s.id, s.domain, s.timezone, s.rolled_day, s.name, ${GOALS} FROM sites s WHERE s.domain = ? AND s.org_id = ?`)
     .bind(domain, org)
     .first<SiteRow>();
   if (!site) throw new Refusal('No site of this organisation has that domain: list_sites gives them all.');
@@ -99,7 +99,7 @@ const TOOLS = [
     name: 'list_sites',
     title: 'List the sites',
     description:
-      'Every site followed: its domain, time zone, the first day it has figures for, the names of its goals, and "quietSince", the last day with a visit when a site stopped receiving any in a way that is unlike it (the script may be missing), else null.',
+      'Every site followed: its domain, the name its owner gave it (often the client it is for) or null, its time zone, the first day it has figures for, the names of its goals, and "quietSince", the last day with a visit when a site stopped receiving any in a way that is unlike it (the script may be missing), else null.',
     properties: {},
     required: [],
     async run({ db, org, now }: Call) {
@@ -107,6 +107,7 @@ const TOOLS = [
       return {
         sites: sites.map((site) => ({
           domain: site.domain,
+          name: site.name ?? null,
           timezone: site.timezone,
           firstDay: site.firstDay,
           goals: goalsOf(site).map((goal) => goal.name),

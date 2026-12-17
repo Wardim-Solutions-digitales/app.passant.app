@@ -10,7 +10,7 @@ import { type AppEnv, DOMAIN, bodyOf, changePassword, currentUser, login, setup,
 import { createGoal, deleteGoal, listGoals, updateGoal } from './goals';
 import { collect, domainFrom } from './ingest';
 import { mcp } from './mcp';
-import { deleteSite, filtersFrom, readShared, shareSite, sharedFigures, unshareSite, updateSite } from './sites';
+import { deleteSite, filtersFrom, nameOf, readShared, shareSite, sharedFigures, unshareSite, updateSite } from './sites';
 import { GOALS, type SiteRow, getOrigins, getOverview, getStats } from './stats';
 import { isTimezone } from './time';
 
@@ -43,7 +43,7 @@ app.get('/api/me', async (c) => {
   }
   const [sites, membership] = await c.env.DB.batch<Record<string, unknown>>([
     c.env.DB.prepare(
-      `SELECT s.id, s.domain, s.timezone, s.share_token AS share FROM sites s
+      `SELECT s.id, s.domain, s.timezone, s.name, s.share_token AS share FROM sites s
        JOIN memberships m ON m.org_id = s.org_id
        WHERE m.user_id = ? AND ${MAY_READ} ORDER BY s.domain`,
     ).bind(user.id),
@@ -74,12 +74,14 @@ app.post('/api/sites', async (c) => {
   const timezone = text(body.timezone);
   if (!DOMAIN.test(domain)) return c.json({ error: 'domain' }, 400);
   if (!isTimezone(timezone)) return c.json({ error: 'timezone' }, 400);
+  const name = nameOf(body.name);
+  if (name === false) return c.json({ error: 'site_name' }, 400);
 
   try {
     const site = await c.env.DB.prepare(
-      'INSERT INTO sites (org_id, domain, timezone, created_at) VALUES (?, ?, ?, ?) RETURNING id, domain, timezone',
+      'INSERT INTO sites (org_id, domain, timezone, name, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id, domain, timezone, name',
     )
-      .bind(who.org, domain, timezone, Math.floor(Date.now() / 1000))
+      .bind(who.org, domain, timezone, name ?? null, Math.floor(Date.now() / 1000))
       .first<SiteInfo>();
     return c.json({ site });
   } catch (error) {
@@ -109,7 +111,7 @@ const figures = (read: typeof getStats | typeof getOrigins) => async (c: Context
 
   // The only way to a site: the user must own its organisation, or have been given it.
   const site = await c.env.DB.prepare(
-    `SELECT s.id, s.domain, s.timezone, s.rolled_day, ${GOALS} FROM sites s
+    `SELECT s.id, s.domain, s.timezone, s.rolled_day, s.name, ${GOALS} FROM sites s
      JOIN memberships m ON m.org_id = s.org_id
      WHERE s.id = ? AND m.user_id = ? AND ${MAY_READ}`,
   )

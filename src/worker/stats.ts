@@ -17,6 +17,7 @@ export interface SiteRow {
   domain: string;
   timezone: string;
   rolled_day: string;
+  name?: string | null;
   /** The site's goals as JSON, for a row read with `GOALS`. */
   goals?: string;
 }
@@ -256,7 +257,7 @@ export async function getStats(db: D1Database, site: SiteRow, period: Asked, now
   const ticks = ticksOf(step, { from, to });
 
   return {
-    site: { id: site.id, domain: site.domain, timezone: site.timezone },
+    site: { id: site.id, domain: site.domain, timezone: site.timezone, name: site.name ?? null },
     period: named(period),
     from,
     to,
@@ -430,7 +431,7 @@ const summary = (hourly: boolean, goals: string) => `
     WHERE site_id = ?1 AND day IN (?3, ?5) AND last_ts >= ?6`;
 
 /** For a query on `sites s`: what `getOverview` needs of each site. */
-const SITE_COLUMNS = `s.id, s.domain, s.timezone, s.rolled_day, ${GOALS}, ${pulse('s.id')}`;
+const SITE_COLUMNS = `s.id, s.domain, s.timezone, s.rolled_day, s.name, ${GOALS}, ${pulse('s.id')}`;
 
 /** The headline figures of every site the user may read, in name order. */
 export async function getOverview(db: D1Database, userId: number, period: Period, now: number): Promise<Overview> {
@@ -478,7 +479,7 @@ async function overviewOf(db: D1Database, sites: Array<SiteRow & Pulse>, period:
       }
       const sum = (key: 'visitors' | 'sessions' | 'pageviews') => days.reduce((total, row) => total + row[key], 0);
       return {
-        site: { id: site.id, domain: site.domain, timezone: site.timezone },
+        site: { id: site.id, domain: site.domain, timezone: site.timezone, name: site.name ?? null },
         range: { from: ranges[i]!.from, to: ranges[i]!.to },
         live: rowsOf('live')[0]?.visitors ?? 0,
         visitors: sum('visitors'),

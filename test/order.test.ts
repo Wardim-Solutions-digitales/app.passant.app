@@ -4,7 +4,7 @@ import { arrange, siteFromPath } from '../src/dashboard/order';
 import type { SiteSummary } from '../src/shared/types';
 
 const summary = (id: number, domain: string, visitors: number, events = 0): SiteSummary => ({
-  site: { id, domain, timezone: 'UTC' },
+  site: { id, domain, timezone: 'UTC', name: null },
   range: { from: '2026-03-05', to: '2026-03-11' },
   live: 0,
   visitors,
@@ -39,6 +39,11 @@ describe('arrange', () => {
   it('keeps the sites whose name holds the search, whatever the case', () => {
     expect(domains(arrange(list, { by: 'name', desc: false }, '  BOUL '))).toEqual(['boulangerie-martin.example']);
     expect(arrange(list, { by: 'name', desc: false }, 'nothing')).toEqual([]);
+  });
+
+  it('finds a site by the name its owner gave it too', () => {
+    const named = [{ ...list[0]!, site: { ...list[0]!.site, name: 'Client Dupont' } }, list[1]!, list[2]!];
+    expect(domains(arrange(named, { by: 'name', desc: false }, 'dupont'))).toEqual(['garage-lambert.example']);
   });
 
   it('leaves the list it was given untouched', () => {

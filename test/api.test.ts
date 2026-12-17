@@ -93,8 +93,8 @@ describe('the read API', () => {
 
     const { sites } = (await (await read('/api/v1/sites', key)).json()) as { sites: unknown[] };
     expect(sites).toEqual([
-      { domain: 'first.example', timezone: 'UTC', firstDay: null },
-      { domain: 'second.example', timezone: 'Europe/Brussels', firstDay: '2026-03-10' },
+      { domain: 'first.example', name: null, timezone: 'UTC', firstDay: null },
+      { domain: 'second.example', name: null, timezone: 'Europe/Brussels', firstDay: '2026-03-10' },
     ]);
   });
 

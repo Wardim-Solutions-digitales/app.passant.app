@@ -35,7 +35,7 @@ export const api = {
     request<{ ok: true }>('/api/password', { current: await stretchPassword(email, current), password: await stretchPassword(email, password) }),
   overview: (period: Period) => request<Overview>(`/api/overview?period=${period}`),
   addSite: (input: SiteInput) => request<{ site: SiteInfo }>('/api/sites', input),
-  updateSite: (id: number, timezone: string) => request<{ ok: true }>(`/api/sites/${id}`, { timezone }, 'PUT'),
+  updateSite: (id: number, change: { timezone: string; name: string }) => request<{ ok: true }>(`/api/sites/${id}`, change, 'PUT'),
   deleteSite: (id: number) => request<{ ok: true }>(`/api/sites/${id}`, undefined, 'DELETE'),
   share: (id: number) => request<{ token: string }>(`/api/sites/${id}/share`, {}, 'PUT'),
   unshare: (id: number) => request<{ ok: true }>(`/api/sites/${id}/share`, undefined, 'DELETE'),

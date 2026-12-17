@@ -98,7 +98,7 @@ async function siteAndRange(c: AppContext): Promise<{ site: SiteRow; from: strin
   if (org instanceof Response) return org;
   const range = rangeOf(c);
   if (range instanceof Response) return range;
-  const site = await c.env.DB.prepare('SELECT id, domain, timezone, rolled_day FROM sites WHERE domain = ? AND org_id = ?')
+  const site = await c.env.DB.prepare('SELECT id, domain, timezone, rolled_day, name FROM sites WHERE domain = ? AND org_id = ?')
     .bind(normalizeDomain(c.req.param('domain') ?? ''), org)
     .first<SiteRow>();
   if (!site) return c.json({ error: 'not_found' }, 404);
@@ -109,7 +109,7 @@ async function siteAndRange(c: AppContext): Promise<{ site: SiteRow; from: strin
 export async function orgSites<T = unknown>(db: D1Database, org: number, more = '') {
   const { results } = await db
     .prepare(
-      `SELECT id, domain, timezone, rolled_day,
+      `SELECT id, domain, timezone, rolled_day, name,
               MIN(COALESCE((SELECT MIN(day) FROM sessions WHERE site_id = s.id), '9999'),
                   COALESCE((SELECT MIN(day) FROM stats_daily WHERE site_id = s.id AND dim = 'total'), '9999')) AS firstDay${more}
        FROM sites s WHERE org_id = ? ORDER BY domain`,
@@ -123,7 +123,7 @@ export async function apiSites(c: AppContext): Promise<Response> {
   const org = await keyOrg(c);
   if (org instanceof Response) return org;
   const sites = await orgSites(c.env.DB, org);
-  return c.json({ sites: sites.map(({ domain, timezone, firstDay }) => ({ domain, timezone, firstDay })) });
+  return c.json({ sites: sites.map(({ domain, name, timezone, firstDay }) => ({ domain, name: name ?? null, timezone, firstDay })) });
 }
 
 /** The closed days of every site of the organisation, for a tool that reads them all each day. */

@@ -23,7 +23,7 @@ describe('adding a site', () => {
     const response = await call('/api/sites', { cookie, body: { domain: 'https://www.Second.example/', timezone: 'Europe/Brussels' } });
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ site: { id: 2, domain: 'second.example', timezone: 'Europe/Brussels' } });
+    expect(await response.json()).toEqual({ site: { id: 2, domain: 'second.example', timezone: 'Europe/Brussels', name: null } });
     const me = (await (await call('/api/me', { cookie })).json()) as { sites: SiteInfo[] };
     expect(me.sites.map((site) => site.domain)).toEqual(['first.example', 'second.example']);
   });
@@ -75,6 +75,38 @@ describe('adding a site', () => {
   });
 });
 
+describe('naming a site', () => {
+  const put = (cookie: string, id: number, body: unknown) => call(`/api/sites/${id}`, { cookie, method: 'PUT', body });
+  const names = async (cookie: string) => ((await (await call('/api/me', { cookie })).json()) as { sites: SiteInfo[] }).sites.map(({ domain, name }) => [domain, name]);
+
+  it('is optional, given when the site is added or later, and shown wherever the site is', async () => {
+    const cookie = await setup('first.example', 'UTC');
+    const added = await call('/api/sites', { cookie, body: { domain: 'second.example', timezone: 'UTC', name: '  Bakery,  redesign 2026 ' } });
+    expect(await added.json()).toEqual({ site: { id: 2, domain: 'second.example', timezone: 'UTC', name: 'Bakery, redesign 2026' } });
+    expect(await names(cookie)).toEqual([['first.example', null], ['second.example', 'Bakery, redesign 2026']]);
+
+    expect((await put(cookie, 1, { timezone: 'UTC', name: 'Our own site' })).status).toBe(200);
+    // A change of time zone alone keeps the name.
+    expect((await put(cookie, 1, { timezone: 'Europe/Brussels' })).status).toBe(200);
+    const { sites } = await getOverview(env.DB, 1, 'today', at('2026-03-11T12:00:00Z'));
+    expect(sites.map(({ site }) => site.name)).toEqual(['Our own site', 'Bakery, redesign 2026']);
+
+    expect((await put(cookie, 2, { timezone: 'UTC', name: ' ' })).status).toBe(200);
+    expect(await names(cookie)).toEqual([['first.example', 'Our own site'], ['second.example', null]]);
+  });
+
+  it('is short text, and only the owner gives it', async () => {
+    const cookie = await setup('first.example', 'UTC');
+    for (const name of ['x'.repeat(81), 12]) {
+      const response = await put(cookie, 1, { timezone: 'UTC', name });
+      expect([response.status, await response.json()]).toEqual([400, { error: 'site_name' }]);
+    }
+    expect((await call('/api/sites', { cookie, body: { domain: 'second.example', timezone: 'UTC', name: 'x'.repeat(81) } })).status).toBe(400);
+    expect((await put(cookie, 1, { timezone: 'UTC', name: 'x'.repeat(80) })).status).toBe(200);
+    expect((await put('', 1, { timezone: 'UTC', name: 'Theirs' })).status).toBe(401);
+  });
+});
+
 describe('overview of every site', () => {
   /** Two sites of one account, with traffic on 10 and 11 March. */
   async function account() {
@@ -100,7 +132,7 @@ describe('overview of every site', () => {
     expect(result.period).toBe('7d');
     expect(result.sites).toEqual([
       {
-        site: { id: 1, domain: 'alpha.example', timezone: 'UTC' },
+        site: { id: 1, domain: 'alpha.example', timezone: 'UTC', name: null },
         range: { from: '2026-03-05', to: '2026-03-11' },
         live: 0,
         visitors: 2,
@@ -112,7 +144,7 @@ describe('overview of every site', () => {
         series: [0, 0, 0, 0, 0, 1, 1],
       },
       {
-        site: { id: 2, domain: 'beta.example', timezone: 'UTC' },
+        site: { id: 2, domain: 'beta.example', timezone: 'UTC', name: null },
         range: { from: '2026-03-05', to: '2026-03-11' },
         live: 1,
         visitors: 1,

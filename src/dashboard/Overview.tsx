@@ -1,6 +1,6 @@
 import { type FormEvent, Fragment, useState } from 'react';
 
-import type { Period, SiteInfo, SiteSummary } from '../shared/types';
+import { MAX_SITE_NAME, type Period, type SiteInfo, type SiteSummary } from '../shared/types';
 import { ApiError, api } from './api';
 import { fmt, t } from './i18n';
 import { Icon } from './icons';
@@ -150,6 +150,7 @@ function SiteCard({ summary }: { summary: SiteSummary }) {
         )}
         {summary.quietSince && <span className="quiet-since">{t.quiet(fmt.fullDay(summary.quietSince))}</span>}
       </span>
+      {summary.site.name && <span className="site-name muted">{summary.site.name}</span>}
       {/* Decorative: the same figures are on the site's own page, bar by bar. */}
       <span className="spark" aria-hidden="true">
         {summary.series.map((visitors, index) => (
@@ -174,6 +175,7 @@ const HELP = (import.meta.env as Record<string, string | undefined>).VITE_HELP_E
 function AddSite({ onAdded }: { onAdded: (site: SiteInfo) => void }) {
   const [domain, setDomain] = useState('');
   const [timezone, setTimezone] = useState(localTimezone);
+  const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -182,7 +184,7 @@ function AddSite({ onAdded }: { onAdded: (site: SiteInfo) => void }) {
     setBusy(true);
     setError('');
     api
-      .addSite({ domain, timezone })
+      .addSite({ domain, timezone, name })
       .then(({ site }) => onAdded(site))
       .catch((e: unknown) => {
         const message = (e instanceof ApiError && ((t as unknown as Record<string, string>)[`invalid_${e.code}`] || e.detail)) || t.error;
@@ -197,6 +199,9 @@ function AddSite({ onAdded }: { onAdded: (site: SiteInfo) => void }) {
       <form onSubmit={onSubmit}>
         <Field label={t.domain} hint={t.domainHint}>
           <input type="text" inputMode="url" autoCapitalize="none" spellCheck={false} required autoFocus value={domain} onChange={(e) => setDomain(e.target.value)} />
+        </Field>
+        <Field label={t.siteName} hint={t.siteNameHint}>
+          <input type="text" maxLength={MAX_SITE_NAME} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label={t.timezone} hint={t.timezoneHint}>
           <TimezoneSelect value={timezone} onChange={setTimezone} />

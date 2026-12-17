@@ -1,11 +1,11 @@
 /**
- * What an owner does with a site once it exists: change its time zone, delete
+ * What an owner does with a site once it exists: change its time zone and name, delete
  * it, and give it a public link; and what that link opens, for anyone.
  */
 
 import type { Context } from 'hono';
 
-import { DIMENSIONS, type Dimension, type Filters, PERIODS, type Period } from '../shared/types';
+import { DIMENSIONS, type Dimension, type Filters, MAX_SITE_NAME, PERIODS, type Period } from '../shared/types';
 import { owner } from './access';
 import { type AppEnv, bodyOf, sourceOf, text } from './auth';
 import { GOALS, type SiteRow, type getOrigins, type getStats } from './stats';
@@ -26,18 +26,31 @@ export async function ownSite(c: AppContext): Promise<{ id: number; domain: stri
   return site ?? c.json({ error: 'not_found' }, 404);
 }
 
-/** A new time zone. Days already counted stay in the zone they were counted in. */
+/** A site's name as sent: undefined when none was sent, null to have none, false when it cannot be one. */
+export function nameOf(value: unknown): string | null | undefined | false {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') return false;
+  const name = value.replace(/[\p{Cc}\s]+/gu, ' ').trim();
+  return name.length > MAX_SITE_NAME ? false : name || null;
+}
+
+/** A new time zone, and a name if one is sent. Days already counted stay in the zone they were counted in. */
 export async function updateSite(c: AppContext): Promise<Response> {
   const site = await ownSite(c);
   if (site instanceof Response) return site;
-  const timezone = text((await bodyOf(c)).timezone);
+  const body = await bodyOf(c);
+  const timezone = text(body.timezone);
   if (!isTimezone(timezone)) return c.json({ error: 'timezone' }, 400);
+  const name = nameOf(body.name);
+  if (name === false) return c.json({ error: 'site_name' }, 400);
 
   // In a zone behind the old one, new visits can land on a day already folded
   // into stats_daily: open that day again, the cron folds it anew from sessions.
   const lastClosed = shiftDay(localParts(timezone, nowSeconds()).day, -1);
   const rolled = site.rolled_day > lastClosed ? lastClosed : site.rolled_day;
-  await c.env.DB.prepare('UPDATE sites SET timezone = ?, rolled_day = ? WHERE id = ?').bind(timezone, rolled, site.id).run();
+  await c.env.DB.prepare('UPDATE sites SET timezone = ?1, rolled_day = ?2, name = IIF(?4, ?5, name) WHERE id = ?3')
+    .bind(timezone, rolled, site.id, name === undefined ? 0 : 1, name ?? null)
+    .run();
   return c.json({ ok: true });
 }
 
@@ -82,7 +95,7 @@ async function sharedSite(c: AppContext, token: unknown): Promise<SiteRow | Resp
   if (c.env.EVENTS && !(await c.env.EVENTS.limit({ key: `share:${sourceOf(c)}` })).success) return c.json({ error: 'too_many_requests' }, 429);
   const value = typeof token === 'string' && /^[0-9a-f]{64}$/.test(token) ? token : null;
   const site = value
-    ? await c.env.DB.prepare(`SELECT s.id, s.domain, s.timezone, s.rolled_day, ${GOALS} FROM sites s WHERE s.share_token = ?`).bind(value).first<SiteRow>()
+    ? await c.env.DB.prepare(`SELECT s.id, s.domain, s.timezone, s.rolled_day, s.name, ${GOALS} FROM sites s WHERE s.share_token = ?`).bind(value).first<SiteRow>()
     : null;
   return site ?? c.json({ error: 'share' }, 404);
 }

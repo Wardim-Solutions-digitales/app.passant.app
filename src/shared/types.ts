@@ -4,6 +4,8 @@ export interface SiteInfo {
   id: number;
   domain: string;
   timezone: string;
+  /** Given by its owner, such as the client it is for; null without one. Up to MAX_SITE_NAME characters. */
+  name: string | null;
   /** The token of the site's public link, null without one. Sent to owners only. */
   share?: string | null;
 }
@@ -50,9 +52,12 @@ export interface People {
   invites: Invite[];
 }
 
+export const MAX_SITE_NAME = 80;
+
 export interface SiteInput {
   domain: string;
   timezone: string;
+  name?: string;
 }
 
 export interface SetupInput extends SiteInput {

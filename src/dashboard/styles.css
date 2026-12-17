@@ -244,6 +244,8 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .site-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
 .site-head strong { font-size: 1.05rem; font-weight: 650; overflow-wrap: anywhere; }
 .site-head .live { margin: 0; font-size: 0.85rem; }
+.site-name { display: block; margin-top: 0.1rem; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-subtitle { margin: 0.1rem 0 0; }
 .quiet-since { color: var(--danger); font-size: 0.85rem; }
 .spark { display: flex; align-items: flex-end; gap: 2px; height: 3rem; border-bottom: 1px solid var(--line); }
 .spark i { flex: 1; min-width: 0; background: var(--series); border-radius: 2px 2px 0 0; }

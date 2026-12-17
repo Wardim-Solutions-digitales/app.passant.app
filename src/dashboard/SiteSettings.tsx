@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from 'react';
 
-import { CLICKS, GOAL_KINDS, type Goal, type GoalInput, type GoalKind, type SiteInfo } from '../shared/types';
+import { CLICKS, GOAL_KINDS, type Goal, MAX_SITE_NAME, type GoalInput, type GoalKind, type SiteInfo } from '../shared/types';
 import { ApiError, api } from './api';
 import { fmt, t } from './i18n';
 import { Field, Snippet, TimezoneSelect } from './parts';
@@ -180,12 +180,13 @@ function PublicLink({ site, onChanged }: { site: SiteInfo; onChanged: () => Prom
 
 function Details({ site, onChanged }: { site: SiteInfo; onChanged: () => Promise<unknown> }) {
   const [timezone, setTimezone] = useState(site.timezone);
+  const [name, setName] = useState(site.name ?? '');
   const [error, setError] = useState(false);
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     setError(false);
     api
-      .updateSite(site.id, timezone)
+      .updateSite(site.id, { timezone, name })
       .then(onChanged)
       .catch(() => setError(true));
   };
@@ -196,11 +197,14 @@ function Details({ site, onChanged }: { site: SiteInfo; onChanged: () => Promise
         <div><dt>{t.domain}</dt><dd>{site.domain}</dd></div>
       </dl>
       <form className="invite" onSubmit={onSubmit}>
+        <Field label={t.siteName} hint={t.siteNameHint}>
+          <input type="text" maxLength={MAX_SITE_NAME} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
         <Field label={t.timezone} hint={t.timezoneChangeHint}>
           <TimezoneSelect value={timezone} onChange={setTimezone} />
         </Field>
         {error && <p role="alert" className="form-error">{t.error}</p>}
-        <button type="submit" disabled={timezone === site.timezone}>{t.save}</button>
+        <button type="submit" disabled={timezone === site.timezone && name.trim() === (site.name ?? '')}>{t.save}</button>
       </form>
     </section>
   );

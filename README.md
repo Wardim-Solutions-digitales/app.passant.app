@@ -55,8 +55,9 @@ head of **All sites**: the same
 line goes on that site too, and each site keeps its own time zone. The
 overview reads every site in one D1 batch, which counts as a single query on
 the free plan; a test reads fifty sites that way.
-**All sites** can be sorted by name or by any of its figures, and searched by
-name; the order chosen is kept in your browser. A site's page has its domain in
+A site can also have a name, such as the client it is for, in its settings.
+**All sites** can be sorted by domain or by any of its figures, and searched by
+domain or name; the order chosen is kept in your browser. A site's page has its domain in
 the address (`#/site/example.com`), so it can be bookmarked; links with the
 site's number, made before 0.4.2, still work.
 
@@ -229,7 +230,7 @@ curl -H "Authorization: Bearer $PASSANT_KEY" "https://YOUR-PASSANT-HOST/api/v1/s
 
 | Call | Answer |
 |---|---|
-| `GET /api/v1/sites` | Each site: `domain`, `timezone`, and `firstDay`, the first day it has figures for (or `null`). |
+| `GET /api/v1/sites` | Each site: `domain`, `name` (or `null`), `timezone`, and `firstDay`, the first day it has figures for (or `null`). |
 | `GET /api/v1/sites/<domain>/days` | One row per closed day: `visitors`, `sessions`, `pageviews`, `bounces`, `duration` (seconds, all visits together), `events`, and `byEvent`, each event name with its `count` and `visitors` (`click:phone`, `click:email` and `click:whatsapp` are the clicks counted without code). Days run from `firstDay` on, with zeros for a day without visits; the day in progress is never given. |
 | `GET /api/v1/days` | The same days for every site at once, under `sites`, each with its `domain`, `timezone` and `firstDay`: one call for a tool that reads them all each morning. |
 | `GET /api/v1/sites/<domain>/breakdowns` | The totals, the events and the first 100 rows of each table (`page`, `entry`, `exit`, `referrer`, `utm_*`, `country`, `browser`, `os`, `device`, `event`) over the days asked. |

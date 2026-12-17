@@ -20,7 +20,7 @@ export function SiteSwitcher(props: { sites: SiteInfo[]; current?: SiteInfo; onP
   const id = useId();
 
   const wanted = query.trim().toLowerCase();
-  const matches = sites.filter((site) => site.domain.includes(wanted));
+  const matches = sites.filter((site) => site.domain.includes(wanted) || site.name?.toLowerCase().includes(wanted));
   // "All sites" leads the list until something is typed.
   const options: Array<SiteInfo | null> = wanted ? matches : [null, ...matches];
 
@@ -104,7 +104,7 @@ export function SiteSwitcher(props: { sites: SiteInfo[]; current?: SiteInfo; onP
                 onMouseMove={() => setActive(index)}
                 onClick={() => pick(option)}
               >
-                <span className="switcher-name">{option ? option.domain : t.allSites}</span>
+                <span className="switcher-name">{option ? option.domain : t.allSites}{option?.name && <span className="muted"> · {option.name}</span>}</span>
                 {(option ? option.id === current?.id : !current) && <span className="here" aria-hidden="true">✓</span>}
               </li>
             ))}

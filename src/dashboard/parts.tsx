@@ -43,11 +43,12 @@ export function usePolled<T>(key: string, load: () => Promise<T>, every = REFRES
 }
 
 /** Title of a page, who is there now, and the period the figures cover. */
-export function PageHead(props: { title: string; live: number | null; period: Period; onPeriod: (period: Period) => void; action?: ReactNode }) {
+export function PageHead(props: { title: string; subtitle?: string | null; live: number | null; period: Period; onPeriod: (period: Period) => void; action?: ReactNode }) {
   return (
     <div className="top">
       <div>
         <h1>{props.title}</h1>
+        {props.subtitle && <p className="page-subtitle muted">{props.subtitle}</p>}
         {props.live !== null && (
           <p className="live">
             <span className={props.live > 0 ? 'dot on' : 'dot'} aria-hidden="true" />

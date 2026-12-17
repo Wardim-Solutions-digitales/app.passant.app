@@ -87,7 +87,7 @@ describe('the tools', () => {
     await goal('Quotes', 'event', 'quote');
     await hit(site, { at: `${today()}T00:00:01Z` });
     const { sites } = await use('list_sites');
-    expect(sites).toEqual([{ domain: site.domain, timezone: 'UTC', firstDay: today(), goals: ['Quotes'], quietSince: null }]);
+    expect(sites).toEqual([{ domain: site.domain, name: null, timezone: 'UTC', firstDay: today(), goals: ['Quotes'], quietSince: null }]);
     expect(await use('site_summary', { domain: other.domain })).toContain('list_sites');
   });
 

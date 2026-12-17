@@ -53,6 +53,7 @@ export function SitePage(props: {
     <FilterContext value={{ filters, toggle }}>
       <PageHead
         title={site.domain}
+        subtitle={site.name}
         live={data ? data.live : null}
         period={period}
         onPeriod={props.onPeriod}
