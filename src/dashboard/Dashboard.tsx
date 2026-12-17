@@ -36,9 +36,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
   const account = hash === ACCOUNT;
 
   const [, wantedSite, wantedTab] = /^#\/site\/([^/]+)(?:\/(\w+))?$/.exec(hash) ?? [];
-  // The settings are the owners' business.
-  const tabs = owner ? TABS : TABS.filter((name) => name !== 'settings');
-  const tab = tabs.find((name) => name === wantedTab) ?? tabs[0]!;
+  const tab = TABS.find((name) => name === wantedTab) ?? TABS[0];
   // With a single site and no page asked for, its figures are the home page.
   const site = siteFromPath(me.sites, wantedSite) ?? (hash === '' && me.sites.length === 1 ? me.sites[0] : undefined);
 
@@ -103,13 +101,14 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
             key={site.id}
             site={site}
             tab={tab}
-            tabs={tabs}
+            tabs={TABS}
+            owner={owner}
             base={pathOf(site)}
             period={period}
             onPeriod={setPeriod}
             load={(chosen, filters) => api.stats(site.id, chosen, filters)}
             loadOrigins={(chosen, filters) => api.origins(site.id, chosen, filters)}
-            settings={(onGoals) => owner && <SiteSettings site={site} onChanged={props.onSitesChanged} onGoals={onGoals} />}
+            settings={(onGoals) => <SiteSettings site={site} owner={owner} onChanged={props.onSitesChanged} onGoals={onGoals} />}
           />
         ) : (
           <Overview

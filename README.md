@@ -197,8 +197,9 @@ More in [docs/architecture.md](docs/architecture.md).
 ## Giving someone access
 
 An **owner** reads every site, adds sites and decides who else comes in. A
-**viewer** reads the sites you choose for them and nothing else, which is
-what a client needs.
+**viewer** reads the sites you choose for them, which is what a client needs.
+A viewer also sees how to install the script on those sites, so a developer
+invited as a viewer can put it in place without seeing anything else.
 
 Open **Access** from the round button at the end of the top bar, enter the
 person's email address, choose the role and, for a

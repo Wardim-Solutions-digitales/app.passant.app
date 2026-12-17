@@ -27,6 +27,8 @@ export function SitePage(props: {
   site: SiteInfo;
   tab: Tab;
   tabs: readonly Tab[];
+  /** Only an owner chooses the goals. */
+  owner?: boolean;
   base: string;
   period: Period;
   onPeriod: (period: Period) => void;
@@ -93,7 +95,7 @@ export function SitePage(props: {
               {(data.goals.length > 0 || filters.event !== undefined || filters.page !== undefined) && (
                 <OriginsCard stats={data} load={() => props.loadOrigins(period, filters)} id={`${site.id}/${period}/${JSON.stringify(filters)}/${goalsVersion}`} />
               )}
-              {data.goals.length === 0 && data.events > 0 && props.tabs.includes('settings') && (
+              {data.goals.length === 0 && data.events > 0 && props.owner && (
                 <p className="notice">{t.goalsInvite} <a href={hrefOf(base, 'settings')}>{t.goalsChoose}</a></p>
               )}
               <section className="card">

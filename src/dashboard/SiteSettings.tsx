@@ -5,8 +5,12 @@ import { ApiError, api } from './api';
 import { fmt, t } from './i18n';
 import { Field, Snippet, TimezoneSelect } from './parts';
 
-/** The settings section of a site, for owners: the script, the goals, the time zone, the public link, deletion. */
-export function SiteSettings({ site, onChanged, onGoals }: { site: SiteInfo; onChanged: () => Promise<unknown>; onGoals: () => void }) {
+/**
+ * The settings section of a site. Everyone who reads the site sees how to install the script, so a
+ * developer invited to read can put it in place; only owners see the goals, the time zone, the
+ * public link and deletion.
+ */
+export function SiteSettings({ site, owner, onChanged, onGoals }: { site: SiteInfo; owner: boolean; onChanged: () => Promise<unknown>; onGoals: () => void }) {
   return (
     <>
       <section className="card">
@@ -19,24 +23,28 @@ export function SiteSettings({ site, onChanged, onGoals }: { site: SiteInfo; onC
         <p className="muted">{t.eventsHint}</p>
         <Snippet code={`passant('${t.eventsExample}')`} />
       </section>
-      <Goals site={site} onGoals={onGoals} />
+      {owner && <Goals site={site} onGoals={onGoals} />}
       <section className="card">
         <h2>{t.ignoreTitle}</h2>
         <p className="muted">{t.ignoreIntro}</p>
         <Snippet code="localStorage.passant_ignore = 1" />
       </section>
-      <PublicLink site={site} onChanged={onChanged} />
-      <Details key={site.timezone} site={site} onChanged={onChanged} />
-      <section className="card">
-        <h2>{t.deleteTitle}</h2>
-        <p className="muted">{t.deleteIntro}</p>
-        <Act
-          label={t.deleteSite}
-          confirm={t.deleteConfirm(site.domain)}
-          // Back to every site first: this page has nothing left to show.
-          run={() => api.deleteSite(site.id).then(() => void (window.location.hash = '#/sites')).then(onChanged)}
-        />
-      </section>
+      {owner && (
+        <>
+          <PublicLink site={site} onChanged={onChanged} />
+          <Details key={site.timezone} site={site} onChanged={onChanged} />
+          <section className="card">
+            <h2>{t.deleteTitle}</h2>
+            <p className="muted">{t.deleteIntro}</p>
+            <Act
+              label={t.deleteSite}
+              confirm={t.deleteConfirm(site.domain)}
+              // Back to every site first: this page has nothing left to show.
+              run={() => api.deleteSite(site.id).then(() => void (window.location.hash = '#/sites')).then(onChanged)}
+            />
+          </section>
+        </>
+      )}
     </>
   );
 }
