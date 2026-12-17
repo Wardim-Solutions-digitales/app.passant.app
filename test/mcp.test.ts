@@ -81,6 +81,39 @@ describe('the MCP endpoint', () => {
   });
 });
 
+describe('the monthly report', () => {
+  const ask = async (args: Record<string, string>) => (await rpc('prompts/get', { name: 'monthly_report', arguments: args }));
+  const text = async (args: Record<string, string>) => (await ask(args)).result.messages[0].content.text as string;
+
+  it('is offered as a prompt, with the site and the month to fill in', async () => {
+    expect((await rpc('initialize', { protocolVersion: '2025-06-18' })).result.capabilities).toMatchObject({ tools: {}, prompts: {} });
+    const { prompts } = (await rpc('prompts/list')).result;
+    expect(prompts.map((prompt: any) => prompt.name)).toEqual(['monthly_report']);
+    expect(prompts[0].arguments.map((arg: any) => [arg.name, arg.required])).toEqual([['site', true], ['month', false], ['language', false]]);
+  });
+
+  it('asks for the month given, read with the tools, in the same eight lines every month', async () => {
+    const asked = await ask({ site: 'Garage Lambert', month: '2026-02', language: 'French' });
+    expect(asked.result.messages[0].role).toBe('user');
+    const words = asked.result.messages[0].content.text as string;
+    expect(words).toContain('"Garage Lambert"');
+    expect(words).toContain('"from": "2026-02-01", "to": "2026-02-28"');
+    for (const tool of ['list_sites', 'site_summary', 'result_origins']) expect(words).toContain(tool);
+    expect(words).toContain('in French');
+    expect(words).toContain('8. What we propose');
+  });
+
+  it('takes the month before this one when none is given', async () => {
+    expect(await text({ site: 'garage-lambert.example' })).toContain('"period": "last_month"');
+  });
+
+  it('says what is wrong with what was filled in', async () => {
+    expect((await ask({ site: 'garage-lambert.example', month: '2026-13' })).error?.code).toBe(-32602);
+    expect((await ask({ month: '2026-02' })).error?.code).toBe(-32602);
+    expect((await rpc('prompts/get', { name: 'yearly_report', arguments: { site: 'a' } })).error?.code).toBe(-32602);
+  });
+});
+
 describe('the tools', () => {
   it('list the sites of the key’s organisation only, with their goals', async () => {
     const other = await seedSite();

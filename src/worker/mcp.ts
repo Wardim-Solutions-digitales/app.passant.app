@@ -1,9 +1,10 @@
 /**
  * The figures for an AI assistant: an MCP server at /mcp, with the keys of the
- * read API. Four tools, which only read.
+ * read API. Four tools, which only read, and a prompt that writes a client's
+ * monthly report with them.
  *
  * Written by hand rather than with the official SDK: what is served comes down
- * to four JSON-RPC methods, each POST answered with JSON, nothing kept between
+ * to a few JSON-RPC methods, each POST answered with JSON, nothing kept between
  * two requests.
  */
 
@@ -224,6 +225,45 @@ const TOOLS = [
   },
 ];
 
+const REPORT = {
+  name: 'monthly_report',
+  title: 'Monthly report of a site',
+  description: 'A report on one site for one month, in eight lines, ready for the client to read: visitors, sources, pages, requests, clicks, and one action for next month.',
+  arguments: [
+    { name: 'site', description: 'The domain of the site, or the name given to it in Passant.', required: true },
+    { name: 'month', description: 'The month, YYYY-MM. The month before this one if left empty.', required: false },
+    { name: 'language', description: 'The language of the report, for instance French. The language you write in if left empty.', required: false },
+  ],
+};
+
+/** The words the assistant receives: which tools to call, then a plan that stays the same from month to month. */
+function reportOf(args: Record<string, unknown>): string {
+  const { site, month, language } = args;
+  if (typeof site !== 'string' || !site.trim() || site.length > 200) throw new Refusal('"site" is the domain or the name of a site.');
+  if (month !== undefined && month !== '' && (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month))) throw new Refusal('"month" is YYYY-MM.');
+  if (language !== undefined && (typeof language !== 'string' || language.length > 50)) throw new Refusal('"language" is the name of a language.');
+  const [year, number] = typeof month === 'string' && month ? month.split('-').map(Number) : [];
+  // Day 0 of the next month is the last day of this one.
+  const when = year ? `"from": "${month}-01", "to": "${new Date(Date.UTC(year, number!, 0)).toISOString().slice(0, 10)}"` : '"period": "last_month"';
+  return `Write the monthly report of the site "${site.trim()}" for its owner's client.
+
+1. Call list_sites and take the site whose domain or name matches "${site.trim()}". If none matches, or several do, ask which one and stop there.
+2. Call site_summary with its domain and ${when}.
+3. If the site has goals, or site_summary lists events, call result_origins with the same days.
+
+Then write the report ${language ? `in ${language}` : 'in the language you write in with me'}, in these eight lines, one page at most:
+1. The period: the exact dates.
+2. Visitors: one figure, with the month before next to it.
+3. Where they came from: the three first sources.
+4. The most read pages: three, named plainly from their address.
+5. Requests received: each goal, with the visitors who reached it, its rate, and the sources that brought them.
+6. Clicks on the phone number, the email address or WhatsApp: called clicks, never calls or messages.
+7. What changed on the site: Passant cannot know it. Leave "[to fill in]" for the owner.
+8. What we propose: one action for the next month, tied to a figure of the report.
+
+Write for someone who is not an expert: short sentences, no jargon. Read the figures as the instructions of Passant say. A line without figures says so in a few words.`;
+}
+
 interface Message {
   jsonrpc?: unknown;
   id?: unknown;
@@ -240,7 +280,7 @@ async function answer(c: Context<AppEnv>, org: number, { method, params }: Messa
       return {
         result: {
           protocolVersion: VERSIONS.includes(params?.protocolVersion as string) ? params!.protocolVersion : VERSIONS[0],
-          capabilities: { tools: {} },
+          capabilities: { tools: {}, prompts: {} },
           serverInfo: { name: 'passant', title: 'Passant', version: '1' },
           instructions: INSTRUCTIONS,
         },
@@ -259,6 +299,18 @@ async function answer(c: Context<AppEnv>, org: number, { method, params }: Messa
           })),
         },
       };
+    case 'prompts/list':
+      return { result: { prompts: [REPORT] } };
+    case 'prompts/get': {
+      if (params?.name !== REPORT.name) return failure(-32602, 'Unknown prompt');
+      try {
+        const text = reportOf((params.arguments ?? {}) as Record<string, unknown>);
+        return { result: { description: REPORT.description, messages: [{ role: 'user', content: { type: 'text', text } }] } };
+      } catch (error) {
+        if (error instanceof Refusal) return failure(-32602, error.message);
+        throw error;
+      }
+    }
     case 'tools/call': {
       const tool = TOOLS.find(({ name }) => name === params?.name);
       if (!tool) return failure(-32602, 'Unknown tool');

@@ -261,6 +261,14 @@ claude mcp add --transport http passant https://YOUR-PASSANT-HOST/mcp --header "
 | `result_origins` | For each source, campaign and entry page of a site, the visitors who reached a goal, or sent an event you name, and the rate. |
 | `compare_sites` | The headline figures of every site over the same period. |
 
+It also offers one prompt, `monthly_report` (“Monthly report of a site”): give the
+site, by its domain or its name, and optionally the month (`YYYY-MM`, the month
+before by default) and the language. The assistant calls the tools above and writes
+the report in the same eight lines every month: the period, visitors, sources, most
+read pages, requests received, clicks, what changed on the site (left for you to
+fill in) and one action for the next month. In Claude
+Code it is `/mcp__passant__monthly_report`.
+
 A period is one of the dashboard's, or any days up to 400. Whole months are
 compared with the whole months before. When a site was first followed during the
 period, the answer says since when.
