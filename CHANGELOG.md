@@ -7,6 +7,17 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-17
+
+Nothing to change in the database.
+
+### Changed
+
+- A viewer now sees the install part of a site's settings: the script, how to
+  count an action, and how to exclude one's own visits. A developer invited as a
+  viewer can put the script in place. Goals, the time zone, the public link and
+  deletion stay with owners.
+
 ## [0.8.1] - 2026-12-17
 
 Nothing to change in the database.
