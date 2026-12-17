@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { CLICKS, GOAL_KINDS, type Goal, MAX_SITE_NAME, type GoalInput, type GoalKind, type InstallCheck, type SiteInfo } from '../shared/types';
 import { ApiError, api } from './api';
@@ -96,7 +96,16 @@ function Act(props: { label: string; confirm?: string; run: () => Promise<unknow
 const EMPTY: GoalInput = { name: '', kind: 'event', target: '' };
 
 /** What this site should bring in: the goals, and one form to add or change one. */
+/** Set by a link that sends to the goals: the settings then open on them, not on the script. */
+let goalsWanted = false;
+export const toGoals = () => void (goalsWanted = true);
+
 function Goals({ site, onGoals }: { site: SiteInfo; onGoals: () => void }) {
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (goalsWanted) card.current?.scrollIntoView({ block: 'start' });
+    goalsWanted = false;
+  }, []);
   const [data, setData] = useState<{ goals: Goal[]; events: string[] } | null>(null);
   const [draft, setDraft] = useState<GoalInput & { id?: number }>(EMPTY);
   const [error, setError] = useState('');
@@ -125,7 +134,7 @@ function Goals({ site, onGoals }: { site: SiteInfo; onGoals: () => void }) {
   const unused = [...new Set([...CLICKS, ...(data?.events ?? [])])].filter((name) => !data?.goals.some((goal) => goal.kind === 'event' && goal.target === name));
 
   return (
-    <section className="card">
+    <section className="card" ref={card}>
       <h2>{t.goal}</h2>
       <p className="muted">{t.goalsIntro}</p>
       {data && data.goals.length > 0 && (

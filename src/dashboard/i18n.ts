@@ -231,6 +231,8 @@ const en = {
   event: 'Events',
   direct: 'Direct / none',
   noData: 'Nothing yet for this period.',
+  /** The devices the server records, by their English name. */
+  devices: { Desktop: 'Desktop', Mobile: 'Mobile', Tablet: 'Tablet' },
   clicks: { 'click:phone': 'Clicks on a phone number', 'click:email': 'Clicks on an email address', 'click:whatsapp': 'Clicks to WhatsApp' },
   eventsHint: 'Clicks on a phone number, an email address or a WhatsApp number are counted without adding anything. For the rest, such as a quote request or a sign-up, add this line where it happens:',
   eventsExample: 'quote',
@@ -492,6 +494,7 @@ const fr: Strings = {
   event: 'Événements',
   direct: 'Accès direct',
   noData: 'Rien pour cette période.',
+  devices: { Desktop: 'Ordinateur', Mobile: 'Mobile', Tablet: 'Tablette' },
   clicks: { 'click:phone': 'Clics sur un numéro', 'click:email': 'Clics sur un e-mail', 'click:whatsapp': 'Clics vers WhatsApp' },
   eventsHint: 'Les clics sur un numéro de téléphone, une adresse e-mail ou un numéro WhatsApp sont comptés sans rien ajouter. Pour le reste, comme une demande de devis ou une inscription, ajoutez cette ligne là où cela se produit :',
   eventsExample: 'devis',
@@ -752,6 +755,7 @@ const nl: Strings = {
   event: 'Gebeurtenissen',
   direct: 'Direct / geen',
   noData: 'Nog niets voor deze periode.',
+  devices: { Desktop: 'Desktop', Mobile: 'Mobiel', Tablet: 'Tablet' },
   clicks: { 'click:phone': 'Klikken op een telefoonnummer', 'click:email': 'Klikken op een e-mailadres', 'click:whatsapp': 'Klikken naar WhatsApp' },
   eventsHint: 'Klikken op een telefoonnummer, een e-mailadres of een WhatsApp-nummer worden geteld zonder iets toe te voegen. Voor de rest, zoals een offerteaanvraag of een inschrijving, voegt u deze regel toe waar het gebeurt:',
   eventsExample: 'offerte',
@@ -794,6 +798,7 @@ const regions = new Intl.DisplayNames([lang], { type: 'region' });
 export const fmt = {
   /** An event, by its name; the clicks the tracker sends on its own have a readable one. Names come from visitors, hence hasOwn. */
   event: (name: string) => (Object.hasOwn(t.clicks, name) ? t.clicks[name as keyof typeof t.clicks] : name),
+  device: (name: string) => (Object.hasOwn(t.devices, name) ? t.devices[name as keyof typeof t.devices] : name),
   int: (n: number) => integer.format(n),
   pct: (ratio: number) => percent.format(ratio),
   /** A conversion rate is small: 0.6 % and 1.4 % must not both read 1 %. */

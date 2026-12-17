@@ -11,7 +11,7 @@ import { Field, PageHead, Tiles, TimezoneSelect, localTimezone, refreshOf, usePo
 export const NEW_SITE = '#/sites/new';
 
 /** Every site of the account on one page: the totals, then a card per site. */
-export function Overview(props: { period: Period; onPeriod: (period: Period) => void; canAdd: boolean; adding: boolean; onAdded: (site: SiteInfo) => void }) {
+export function Overview(props: { period: Period; onPeriod: (period: Period) => void; canAdd: boolean; mayAdd: boolean; adding: boolean; onAdded: (site: SiteInfo) => void }) {
   const { period } = props;
   const { data, stale, failed } = usePolled(period, () => api.overview(period), refreshOf(period));
   const sites = data?.sites ?? [];
@@ -36,7 +36,7 @@ export function Overview(props: { period: Period; onPeriod: (period: Period) => 
         period={period}
         onPeriod={props.onPeriod}
         action={
-          props.canAdd && (
+          props.mayAdd && (
             <a className="add-link" href={NEW_SITE}>
               <Icon name="plus" />
               {t.addSite}

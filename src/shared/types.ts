@@ -18,8 +18,10 @@ export interface Me {
   sites: SiteInfo[];
   /** One more entry in the account menu, for an instance that has a page of its own. This server never sends it. */
   menuLink?: Link;
-  /** Something to tell this person at the top of every page. This server never sends it. */
-  notice?: { text: string; link: Link };
+  /** Something to tell this person at the top of every page, as a warning when `alert`. This server never sends it. */
+  notice?: { text: string; link: Link; alert?: boolean };
+  /** Adding a site is refused for now, and the notice says why: the way to it is hidden. This server never sends it. */
+  addingClosed?: boolean;
 }
 
 export interface Link {

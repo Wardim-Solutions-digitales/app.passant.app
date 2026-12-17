@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Typed by hand: the dashboard is built for the browser, and these tests are not.
-type I18n = { lang: string; t: Record<string, unknown>; fmt: { hour: (hh: string) => string } };
+type I18n = { lang: string; t: Record<string, unknown>; fmt: { hour: (hh: string) => string; device: (name: string) => string } };
 const page = { documentElement: { lang: '' } };
 const I18N = '../src/dashboard/i18n';
 
@@ -23,6 +23,13 @@ describe('the language of the dashboard', () => {
     expect(t.eventsExample).toBe('offerte');
     expect(fmt.hour('14')).toBe('14:00');
     expect(page.documentElement.lang).toBe('nl');
+  });
+
+  it('names the devices in the language of the page', async () => {
+    const fr = (await load('fr-BE')).fmt;
+    expect(['Desktop', 'Mobile', 'Tablet', 'Other'].map(fr.device)).toEqual(['Ordinateur', 'Mobile', 'Tablette', 'Other']);
+    expect((await load('nl-BE')).fmt.device('Mobile')).toBe('Mobiel');
+    expect((await load('en-GB')).fmt.device('Desktop')).toBe('Desktop');
   });
 
   it('keeps French and English, and English for any other language', async () => {

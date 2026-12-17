@@ -32,6 +32,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
   const [period, setPeriod] = useState<Period>('today');
 
   const owner = me.user?.role === 'owner';
+  const mayAdd = owner && !me.addingClosed;
   const people = owner && hash === PEOPLE;
   const account = hash === ACCOUNT;
 
@@ -56,7 +57,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
               window.location.hash = !picked ? ALL : tab === TABS[0] ? pathOf(picked) : `${pathOf(picked)}/${tab}`;
             }}
           />
-          {owner && (
+          {mayAdd && (
             <a className="bar-add" href={NEW_SITE} title={t.addSite}>
               <Icon name="plus" />
               <span className="sr-only">{t.addSite}</span>
@@ -88,7 +89,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
 
       <div className="page">
         {me.notice && (
-          <p className="notice alert" role="status">
+          <p className={me.notice.alert ? 'notice alert' : 'notice'} role="status">
             {me.notice.text} <a href={me.notice.link.href}>{me.notice.link.text}</a>
           </p>
         )}
@@ -115,7 +116,8 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
             period={period}
             onPeriod={setPeriod}
             canAdd={owner}
-            adding={owner && hash === NEW_SITE}
+            mayAdd={mayAdd}
+            adding={mayAdd && hash === NEW_SITE}
             // The new site opens on its own page, where the script to paste is waiting.
             onAdded={(added) => props.onSitesChanged().then(() => void (window.location.hash = pathOf(added)))}
           />

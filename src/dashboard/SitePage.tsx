@@ -7,7 +7,7 @@ import { Globe, type Mark } from './Globe';
 import { fmt, t } from './i18n';
 import { PageHead, Snippet, Tiles, SLOW_REFRESH_MS, refreshOf, usePolled } from './parts';
 import { placeOf } from './places';
-import { CheckInstall } from './SiteSettings';
+import { CheckInstall, toGoals } from './SiteSettings';
 
 /** The sections of a site, in the order of the bar. The first is the home of the site. */
 export const TABS = ['overview', 'pages', 'sources', 'geo', 'tech', 'events', 'settings'] as const;
@@ -97,7 +97,7 @@ export function SitePage(props: {
                 <OriginsCard stats={data} load={() => props.loadOrigins(period, filters)} id={`${site.id}/${period}/${JSON.stringify(filters)}/${goalsVersion}`} />
               )}
               {data.goals.length === 0 && data.events > 0 && props.owner && (
-                <p className="notice">{t.goalsInvite} <a href={hrefOf(base, 'settings')}>{t.goalsChoose}</a></p>
+                <p className="notice">{t.goalsInvite} <a href={hrefOf(base, 'settings')} onClick={toGoals}>{t.goalsChoose}</a></p>
               )}
               <section className="card">
                 <h2>{t.eventsTitle}</h2>
@@ -126,7 +126,7 @@ function ActiveFilters({ stats, onClear }: { stats: Stats | null; onClear: () =>
       <div className="filters" role="group" aria-label={t.filters}>
         <span className="muted" aria-hidden="true">{t.filters}</span>
         {active.map((dim) => {
-          const label = `${t[dim]} : ${rowLabel(dim, filters[dim]!)}`;
+          const label = `${t[dim]}${t.colon} ${rowLabel(dim, filters[dim]!)}`;
           return (
             <button key={dim} type="button" className="chip" onClick={() => toggle(dim, filters[dim]!)}>
               <span className="sr-only">{t.removeFilter} </span>
@@ -255,7 +255,7 @@ function OverviewTab({ base, site, owner, canSetUp, stats }: { base: string; sit
             </li>
             {owner && (
               <li>
-                {t.stepGoal} <a href={hrefOf(base, 'settings')}>{t.stepGoalLink}</a>
+                {t.stepGoal} <a href={hrefOf(base, 'settings')} onClick={toGoals}>{t.stepGoalLink}</a>
               </li>
             )}
           </ol>
@@ -271,7 +271,7 @@ function OverviewTab({ base, site, owner, canSetUp, stats }: { base: string; sit
           <section key={dim} className="card">
             <div className="card-head">
               <h2>{t[dim]}</h2>
-              <a href={hrefOf(base, tab)}>{t.seeAll}<span aria-hidden="true"> →</span><span className="sr-only"> : {t[dim]}</span></a>
+              <a href={hrefOf(base, tab)}>{t.seeAll}<span aria-hidden="true"> →</span><span className="sr-only">{t.colon} {t[dim]}</span></a>
             </div>
             <Rows stats={stats} dim={dim} limit={SUMMARY_ROWS} />
           </section>
@@ -285,6 +285,7 @@ function rowLabel(dim: Dimension, val: string): string {
   if (dim === 'referrer' && val === '') return t.direct;
   if (dim === 'country') return fmt.country(val);
   if (dim === 'event') return fmt.event(val);
+  if (dim === 'device') return fmt.device(val);
   if (dim === 'page' || dim === 'entry' || dim === 'exit') return fmt.path(val);
   return val;
 }
