@@ -7,6 +7,17 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-17
+
+Nothing to change in the database.
+
+### Added
+
+- **Check the installation**, in a site's settings: Passant opens the site's home
+  page and says whether this instance's script is on it, a Passant script of
+  another address instead, or none, or that the page could not be opened. Viewers
+  can use it too.
+
 ## [0.9.0] - 2026-12-17
 
 Nothing to change in the database.
