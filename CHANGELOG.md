@@ -7,6 +7,15 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-17
+
+Nothing to change in the database.
+
+### Fixed
+
+- A dark site icon stays visible on a dark background: in dark mode and in the top bar it
+  sits on a light tile.
+
 ## [0.11.1] - 2026-12-17
 
 Nothing to change in the database.
