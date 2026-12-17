@@ -501,7 +501,21 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.11.2...v0.12.0
+[0.11.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.11.1...v0.11.2
+[0.11.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.11.0...v0.11.1
+[0.11.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.9.5...v0.10.0
+[0.9.5]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.9.4...v0.9.5
+[0.9.4]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.9.3...v0.9.4
+[0.9.3]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.9.2...v0.9.3
+[0.9.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.9.1...v0.9.2
+[0.9.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.9.0...v0.9.1
+[0.9.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.8.2...v0.9.0
+[0.8.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.8.1...v0.8.2
+[0.8.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.8.0...v0.8.1
+[0.8.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.6.1...v0.6.2
