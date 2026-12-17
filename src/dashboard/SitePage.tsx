@@ -246,7 +246,7 @@ function OverviewTab({ base, site, owner, canSetUp, stats }: { base: string; sit
           <h2>{t.firstSteps}</h2>
           <ol className="steps">
             <li>
-              {t.installIntro} <strong>{site.domain}</strong> :
+              {t.installIntro} <strong>{site.domain}</strong>{t.colon}
               <Snippet code={`<script defer src="${location.origin}/p.js"></script>`} />
             </li>
             <li>

@@ -7,7 +7,7 @@ one D1 database. Deploy it on your own account, free plan included.
 - **Real sessions**, entry and exit pages, sources, UTM, countries, devices.
 - **A tracker under 1 kB** gzipped, single-page apps included.
 - **One row written per event**, so a small site fits the D1 free plan.
-- Interface in English and French.
+- Interface in English, French and Dutch, chosen from the browser's language.
 
 > **Status: phase 2 in progress.** Several sites on one instance, with a page
 > that shows them all; six periods from today to twelve months, each compared

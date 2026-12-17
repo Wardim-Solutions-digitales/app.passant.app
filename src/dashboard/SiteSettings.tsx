@@ -15,7 +15,7 @@ export function SiteSettings({ site, owner, onChanged, onGoals }: { site: SiteIn
     <>
       <section className="card">
         <h2>{t.installTitle}</h2>
-        <p className="muted">{t.installIntro} <strong>{site.domain}</strong> :</p>
+        <p className="muted">{t.installIntro} <strong>{site.domain}</strong>{t.colon}</p>
         <Snippet code={`<script defer src="${location.origin}/p.js"></script>`} />
         <CheckInstall site={site} />
       </section>
