@@ -7,6 +7,16 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-17
+
+Nothing to change in the database.
+
+### Added
+
+- All sites can be sorted by the change in visitors against the period before, to find first
+  the sites that rise or fall the most. Sites without a period before to compare with come
+  last, whichever way.
+
 ## [0.12.0] - 2026-12-17
 
 Nothing to change in the database.
@@ -501,7 +511,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.11.0...v0.11.1
