@@ -7,6 +7,17 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-17
+
+Nothing to change in the database.
+
+### Added
+
+- The MCP server offers a prompt, `monthly_report`: given a site and a month, the
+  assistant reads the figures with the existing tools and writes a client's report
+  in the same eight lines every month. The Access page and the README say how to
+  use it.
+
 ## [0.8.2] - 2026-12-17
 
 Nothing to change in the database.
