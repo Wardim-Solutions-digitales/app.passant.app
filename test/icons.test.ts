@@ -52,6 +52,17 @@ describe('keeping the icon of each site', () => {
     expect((await call('/api/sites/1/icon')).status).toBe(401);
   });
 
+  it('goes with the public link, inside its answer', async () => {
+    const owner = await setup('garage.example', 'UTC');
+    const { token } = (await (await call('/api/sites/1/share', { cookie: owner, method: 'PUT', body: {} })).json()) as { token: string };
+    const shared = async () => ((await (await call('/api/share/site', { body: { token } })).json()) as { site: SiteInfo }).site;
+    expect((await shared()).iconData).toBeUndefined();
+
+    site(() => new Response(PNG, { headers: { 'content-type': 'image/png' } }));
+    await refreshIcons(env.DB, NOW);
+    expect((await shared()).iconData).toBe(`data:image/png;base64,${btoa(String.fromCharCode(...PNG))}`);
+  });
+
   it('keeps an svg from running anything when opened on its own', async () => {
     const owner = await setup('garage.example', 'UTC');
     site(() => new Response('<svg xmlns="http://www.w3.org/2000/svg"/>', { headers: { 'content-type': 'image/svg+xml; charset=utf-8' } }));

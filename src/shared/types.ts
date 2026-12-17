@@ -12,6 +12,8 @@ export interface SiteInfo {
   favorite?: boolean;
   /** This server keeps the site's icon, at `/api/sites/:id/icon`. Sent with the reader's own sites. */
   icon?: boolean;
+  /** The icon itself, as a data URL, for the public page, which has no account to fetch it with. */
+  iconData?: string;
 }
 
 export interface Me {

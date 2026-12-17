@@ -4,6 +4,7 @@ import type { Period, SiteInfo } from '../shared/types';
 import { api } from './api';
 import { t } from './i18n';
 import { Logo } from './Logo';
+import { SiteMark } from './parts';
 import { SitePage, TABS, type Tab } from './SitePage';
 
 // Everything but the settings, which are the owners' business.
@@ -39,6 +40,7 @@ export function PublicSite({ token, tab }: { token: string; tab: string | undefi
         ) : site ? (
           <SitePage
             site={site}
+            heading={<><SiteMark site={site} />{site.domain}</>}
             tab={PUBLIC_TABS.find((name) => name === tab) ?? PUBLIC_TABS[0]!}
             tabs={PUBLIC_TABS as readonly Tab[]}
             base={base}

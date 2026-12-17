@@ -158,7 +158,7 @@ function download(stats: Stats) {
 
 function SiteTabs({ base, tabs, tab }: { base: string; tabs: readonly Tab[]; tab: Tab }) {
   const current = useRef<HTMLAnchorElement>(null);
-  // On a phone the bar scrolls sideways: keep the open section in view. The
+  // Where the bar scrolls sideways, keep the open section in view. The
   // braces matter: recent browsers return a promise, which is no cleanup.
   useEffect(() => {
     current.current?.scrollIntoView({ block: 'nearest', inline: 'center' });

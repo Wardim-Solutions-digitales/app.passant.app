@@ -106,7 +106,9 @@ describe('a public link to a site', () => {
     await hit(second, { ...VISITOR, at: new Date().toISOString() });
     const token = await share(owner, second.id);
 
-    expect(await (await publicSite(token)).json()).toEqual({ site: { id: second.id, domain: 'second.example', timezone: 'UTC' } });
+    expect(await (await publicSite(token)).json()).toEqual({ site: { id: second.id, domain: 'second.example', timezone: 'UTC', name: null } });
+    await call(`/api/sites/${second.id}`, { cookie: owner, method: 'PUT', body: { timezone: 'UTC', name: 'Garage Lambert' } });
+    expect(((await (await publicSite(token)).json()) as { site: { name: string } }).site.name).toBe('Garage Lambert');
     const stats = (await (await publicStats(token, 'today')).json()) as Stats;
     expect(stats.site.domain).toBe('second.example');
     expect(stats.totals.sessions).toBe(1);

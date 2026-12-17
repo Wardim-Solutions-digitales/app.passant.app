@@ -194,6 +194,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .site-tabs a:hover { color: var(--text); border-bottom-color: var(--line); }
 .site-tabs a[aria-current] { color: var(--text); font-weight: 650; border-bottom-color: var(--strike); }
 .site-tabs a:focus-visible { outline-offset: -2px; }
+/* On a phone every section shows, on two lines, rather than some hidden to the side. */
+@media (max-width: 34rem) {
+  .site-tabs { position: static; flex-wrap: wrap; gap: 0; overflow-x: visible; }
+  .site-tabs a { padding: 0.55rem 0.6rem 0.45rem; }
+}
 /* A section comes in softly; figures being refreshed for another period dim. */
 .panel { animation: panel-in 0.22s ease-out both; transition: opacity 0.2s; }
 .stale { opacity: 0.55; }
@@ -255,7 +260,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .star:hover { color: var(--text); }
 .star[aria-pressed='true'] { color: #d99a00; }
 .star[aria-pressed='true'] svg { fill: currentColor; }
-.top h1 .mark { width: 24px; height: 24px; margin-right: 0.35em; vertical-align: -1px; font-size: 14px; line-height: 24px; }
+.top h1 .mark { width: 24px; height: 24px; margin-right: 0.35em; vertical-align: -1px; font: 700 14px/24px 'Inter Variable', system-ui, sans-serif; }
 .top h1 .star { margin-left: 0.25em; }
 .site-name { display: block; margin-top: 0.1rem; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-subtitle { margin: 0.1rem 0 0; }

@@ -149,7 +149,8 @@ export function TimezoneSelect({ value, onChange }: { value: string; onChange: (
 
 /** A site's own icon, kept by this server, or its initial while there is none. */
 export function SiteMark({ site }: { site: SiteInfo }) {
-  return site.icon ? <img className="mark" src={`/api/sites/${site.id}/icon`} alt="" width={16} height={16} /> : <RowMark mark={markOf('referrer', site.domain)} />;
+  const src = site.iconData ?? (site.icon ? `/api/sites/${site.id}/icon` : undefined);
+  return src ? <img className="mark" src={src} alt="" width={16} height={16} /> : <RowMark mark={markOf('referrer', site.domain)} />;
 }
 
 /** Marks a site as a favourite of the reader: it comes first in their lists. */

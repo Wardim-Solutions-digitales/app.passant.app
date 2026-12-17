@@ -118,7 +118,16 @@ async function sharedSite(c: AppContext, token: unknown): Promise<SiteRow | Resp
 export async function readShared(c: AppContext): Promise<Response> {
   const site = await sharedSite(c, (await bodyOf(c)).token);
   if (site instanceof Response) return site;
-  return c.json({ site: { id: site.id, domain: site.domain, timezone: site.timezone } });
+  // The page has no account to fetch the icon with: it comes inside the answer.
+  const icon = await c.env.DB.prepare('SELECT type, body FROM site_icons WHERE site_id = ? AND body IS NOT NULL').bind(site.id).first<{ type: string; body: ArrayBuffer | number[] }>();
+  return c.json({ site: { id: site.id, domain: site.domain, timezone: site.timezone, name: site.name, ...(icon ? { iconData: `data:${icon.type};base64,${base64(new Uint8Array(icon.body))}` } : {}) } });
+}
+
+function base64(bytes: Uint8Array): string {
+  let text = '';
+  // In slices: spreading 100 kB at once would overflow the call stack.
+  for (let at = 0; at < bytes.length; at += 8192) text += String.fromCharCode(...bytes.subarray(at, at + 8192));
+  return btoa(text);
 }
 
 /** The same figures as for an account (app.ts), opened by the link. */

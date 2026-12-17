@@ -351,9 +351,10 @@ builds and deploys the push with the commands the button filled in from
 
 Two things to know:
 
-- The new code goes live a few seconds before its migrations are applied.
-  During that moment a feature that needs a new table can answer with an
-  error.
+- Migrations are applied before the new code goes live, so a new table is
+  there when the code asks for it. They only add tables and columns, which the
+  code still running meanwhile ignores. On the very first deploy there is no
+  database yet: the deploy creates it, and its tables come right after.
 - Migrations only go forward. To undo a release that changed the database,
   deploy the previous tag and restore the database with
   [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/),
