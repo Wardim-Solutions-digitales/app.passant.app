@@ -19,6 +19,8 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
+    --icon-backdrop: #f4f1ea;
+    --icon-pad: 2px;
     --surface: #1c1c1a;
     --page: #131312;
     --text: #f2efe8;
@@ -37,6 +39,8 @@
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --icon-backdrop: #f4f1ea;
+  --icon-pad: 2px;
   --surface: #1c1c1a;
   --page: #131312;
   --text: #f2efe8;
@@ -52,6 +56,8 @@
 
 /* Ink band, as on the public site: the same in both themes. */
 .night {
+  --icon-backdrop: #f4f1ea;
+  --icon-pad: 2px;
   --surface: #211f1c;
   --page: #171614;
   --text: #f4f1ea;
@@ -362,6 +368,9 @@ button.name[aria-pressed='true'] { font-weight: 650; }
 /* A logo, flag or initial before a row's name, for the eye to find it faster. */
 .mark { display: inline-block; width: 16px; height: 16px; margin-right: 0.5em; vertical-align: -3px; color: var(--muted); }
 .mark svg { display: block; }
+/* A site's own icon is often drawn for a light tab: on a dark page it gets a light tile. */
+.mark.site-icon { box-sizing: border-box; border-radius: 4px; }
+.mark.site-icon { background: var(--icon-backdrop, none); padding: var(--icon-pad, 0); }
 .mark.flag { width: 20px; height: 15px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); vertical-align: -2px; object-fit: cover; }
 .mark.letter { overflow: hidden; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; letter-spacing: -0.02em; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; font-size: 0.9rem; }
