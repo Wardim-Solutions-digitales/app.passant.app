@@ -8,6 +8,10 @@ export interface SiteInfo {
   name: string | null;
   /** The token of the site's public link, null without one. Sent to owners only. */
   share?: string | null;
+  /** Marked as a favourite by the person reading: it comes first. Sent with the reader's own sites. */
+  favorite?: boolean;
+  /** This server keeps the site's icon, at `/api/sites/:id/icon`. Sent with the reader's own sites. */
+  icon?: boolean;
 }
 
 export interface Me {

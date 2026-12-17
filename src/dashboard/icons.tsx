@@ -15,6 +15,7 @@ const PATHS = {
   mobile: 'M7.5 2.5h9v19h-9zM11 18.5h2',
   tablet: 'M4.5 3.5h15v17h-15zM11 17.5h2',
   direct: 'M5 19 19 5M9 5h10v10',
+  star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z',
 };
 
 /** Decoration only: the control it sits in carries the name. */

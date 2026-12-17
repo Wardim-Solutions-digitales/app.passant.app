@@ -247,6 +247,16 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .site-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
 .site-head strong { font-size: 1.05rem; font-weight: 650; overflow-wrap: anywhere; }
 .site-head .live { margin: 0; font-size: 0.85rem; }
+/* The star sits on the card, beside its link rather than inside it. */
+.sites > li { position: relative; }
+.sites > li > .star { position: absolute; top: 0.55rem; right: 0.55rem; }
+.sites .site-head { padding-right: 1.75rem; }
+.star { display: inline-grid; place-items: center; padding: 0.3rem; border: 0; border-radius: 8px; background: none; color: var(--muted); vertical-align: middle; }
+.star:hover { color: var(--text); }
+.star[aria-pressed='true'] { color: #d99a00; }
+.star[aria-pressed='true'] svg { fill: currentColor; }
+.top h1 .mark { width: 24px; height: 24px; margin-right: 0.35em; vertical-align: -1px; font-size: 14px; line-height: 24px; }
+.top h1 .star { margin-left: 0.25em; }
 .site-name { display: block; margin-top: 0.1rem; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-subtitle { margin: 0.1rem 0 0; }
 .quiet-since { color: var(--danger); font-size: 0.85rem; }

@@ -28,6 +28,8 @@ const hrefOf = (base: string, tab: Tab) => (tab === 'overview' ? base : `${base}
  */
 export function SitePage(props: {
   site: SiteInfo;
+  /** What the page is titled, the domain by default. */
+  heading?: ReactNode;
   tab: Tab;
   tabs: readonly Tab[];
   /** Only an owner chooses the goals. */
@@ -57,7 +59,7 @@ export function SitePage(props: {
   return (
     <FilterContext value={{ filters, toggle }}>
       <PageHead
-        title={site.domain}
+        title={props.heading ?? site.domain}
         subtitle={site.name}
         live={data ? data.live : null}
         period={period}

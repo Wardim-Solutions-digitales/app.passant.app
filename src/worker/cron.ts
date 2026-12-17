@@ -1,4 +1,5 @@
 import { pruneInvites } from './access';
+import { refreshIcons } from './icons';
 import { pruneLoginFailures } from './auth';
 import { pruneSessions, rollup } from './stats';
 import { shiftDay, utcDay } from './time';
@@ -15,4 +16,6 @@ export async function runCron(env: Env, nowMs: number): Promise<void> {
   await pruneInvites(env.DB, now);
   await rollup(env.DB, now);
   await pruneSessions(env.DB, now);
+  // Last: it waits on other sites, and nothing above depends on it.
+  await refreshIcons(env.DB, now);
 }

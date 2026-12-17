@@ -9,9 +9,10 @@ import { MAY_READ, acceptInvite, acceptReset, cancelInvite, createInvite, create
 import { type AppEnv, DOMAIN, bodyOf, changePassword, currentUser, login, setup, signOut, sourceOf, text } from './auth';
 import { createGoal, deleteGoal, listGoals, updateGoal } from './goals';
 import { collect, domainFrom } from './ingest';
+import { serveIcon } from './icons';
 import { checkInstall } from './install';
 import { mcp } from './mcp';
-import { deleteSite, filtersFrom, nameOf, readShared, shareSite, sharedFigures, unshareSite, updateSite } from './sites';
+import { deleteSite, favorite, filtersFrom, nameOf, readShared, shareSite, sharedFigures, unshareSite, updateSite } from './sites';
 import { GOALS, type SiteRow, getOrigins, getOverview, getStats } from './stats';
 import { isTimezone } from './time';
 
@@ -30,10 +31,11 @@ app.post('/api/e', async (c) => {
   return collect(c.env.DB, c.req.raw, Date.now());
 });
 
-// Everything else is the dashboard's own API: same-origin only, never cached.
+// Everything else is the dashboard's own API: same-origin only, never cached
+// unless the answer says otherwise, as a site's icon does.
 app.use('/api/*', csrf(), secureHeaders(), async (c, next) => {
   await next();
-  c.header('cache-control', 'no-store');
+  if (!c.res.headers.has('cache-control')) c.header('cache-control', 'no-store');
 });
 
 app.get('/api/me', async (c) => {
@@ -44,16 +46,24 @@ app.get('/api/me', async (c) => {
   }
   const [sites, membership] = await c.env.DB.batch<Record<string, unknown>>([
     c.env.DB.prepare(
-      `SELECT s.id, s.domain, s.timezone, s.name, s.share_token AS share FROM sites s
-       JOIN memberships m ON m.org_id = s.org_id
-       WHERE m.user_id = ? AND ${MAY_READ} ORDER BY s.domain`,
+      `SELECT s.id, s.domain, s.timezone, s.name, s.share_token AS share,
+         EXISTS (SELECT 1 FROM favorites f WHERE f.user_id = m.user_id AND f.site_id = s.id) AS favorite,
+         EXISTS (SELECT 1 FROM site_icons i WHERE i.site_id = s.id AND i.body IS NOT NULL) AS icon
+       FROM sites s JOIN memberships m ON m.org_id = s.org_id
+       WHERE m.user_id = ? AND ${MAY_READ} ORDER BY favorite DESC, s.domain`,
     ).bind(user.id),
     // 'owner' sorts before 'viewer'.
     c.env.DB.prepare('SELECT role FROM memberships WHERE user_id = ? ORDER BY role LIMIT 1').bind(user.id),
   ]);
   const role = (membership!.results[0]?.role as Role | undefined) ?? 'viewer';
   // The public link of a site is the owners' business.
-  const list = (sites!.results as unknown as SiteInfo[]).map(({ share, ...site }) => (role === 'owner' ? { ...site, share } : site));
+  type Row = Omit<SiteInfo, 'favorite' | 'icon'> & { share: string | null; favorite: number; icon: number };
+  const list = (sites!.results as unknown as Row[]).map(({ share, favorite, icon, ...site }) => ({
+    ...site,
+    favorite: favorite === 1,
+    icon: icon === 1,
+    ...(role === 'owner' ? { share } : {}),
+  }));
   return c.json<Me>({ needsSetup: false, user: { email: user.email, role }, sites: list });
 });
 
@@ -129,10 +139,13 @@ const figures = (read: typeof getStats | typeof getOrigins) => async (c: Context
 app.get('/api/sites/:id/stats', figures(getStats));
 app.get('/api/sites/:id/origins', figures(getOrigins));
 app.post('/api/sites/:id/install', checkInstall);
+app.get('/api/sites/:id/icon', serveIcon);
 
 // A site's settings, its deletion and its public link: owners only (sites.ts checks it).
 app.put('/api/sites/:id', updateSite);
 app.delete('/api/sites/:id', deleteSite);
+app.put('/api/sites/:id/favorite', favorite);
+app.delete('/api/sites/:id/favorite', favorite);
 app.put('/api/sites/:id/share', shareSite);
 app.delete('/api/sites/:id/share', unshareSite);
 app.get('/api/sites/:id/goals', listGoals);

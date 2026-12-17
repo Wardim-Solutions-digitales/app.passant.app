@@ -10,6 +10,7 @@ import { api } from './api';
 import { pathOf, siteFromPath } from './order';
 import { NEW_SITE, Overview } from './Overview';
 import { People } from './People';
+import { SiteMark, Star } from './parts';
 import { SitePage, TABS } from './SitePage';
 import { SiteSettings } from './SiteSettings';
 import { SiteSwitcher } from './SiteSwitcher';
@@ -101,6 +102,7 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
           <SitePage
             key={site.id}
             site={site}
+            heading={<><SiteMark site={site} />{site.domain}<Star site={site} onChanged={props.onSitesChanged} /></>}
             tab={tab}
             tabs={TABS}
             owner={owner}
@@ -115,6 +117,8 @@ export function Dashboard(props: { me: Me; onSignOut: () => void; onSitesChanged
           <Overview
             period={period}
             onPeriod={setPeriod}
+            known={me.sites}
+            onFavorite={props.onSitesChanged}
             canAdd={owner}
             mayAdd={mayAdd}
             adding={mayAdd && hash === NEW_SITE}

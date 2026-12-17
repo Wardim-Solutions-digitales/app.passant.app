@@ -1,6 +1,6 @@
 import { applyD1Migrations, reset } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { beforeEach } from 'vitest';
+import { beforeEach, vi } from 'vitest';
 
 declare global {
   namespace Cloudflare {
@@ -14,4 +14,6 @@ declare global {
 beforeEach(async () => {
   await reset();
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  // No test reaches the network: one that needs a site's answer mocks fetch itself.
+  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline in tests'));
 });

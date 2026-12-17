@@ -36,6 +36,7 @@ export const api = {
   overview: (period: Period) => request<Overview>(`/api/overview?period=${period}`),
   addSite: (input: SiteInput) => request<{ site: SiteInfo }>('/api/sites', input),
   updateSite: (id: number, change: { timezone: string; name: string }) => request<{ ok: true }>(`/api/sites/${id}`, change, 'PUT'),
+  favorite: (id: number, on: boolean) => request<{ ok: true }>(`/api/sites/${id}/favorite`, undefined, on ? 'PUT' : 'DELETE'),
   deleteSite: (id: number) => request<{ ok: true }>(`/api/sites/${id}`, undefined, 'DELETE'),
   checkInstall: (id: number) => request<InstallCheck>(`/api/sites/${id}/install`, {}),
   share: (id: number) => request<{ token: string }>(`/api/sites/${id}/share`, {}, 'PUT'),

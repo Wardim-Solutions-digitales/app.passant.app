@@ -188,6 +188,7 @@ const en = {
   globeNote: 'Each point marks a country your visitors come from.',
   findSite: 'Find a site…',
   goToSite: 'Go to a site',
+  favorite: 'Favourite',
   noSiteFound: 'No site matches.',
 
   period: 'Period',
@@ -451,6 +452,7 @@ const fr: Strings = {
   globeNote: "Chaque point marque un pays d'où viennent vos visiteurs.",
   findSite: 'Rechercher un site…',
   goToSite: 'Aller à un site',
+  favorite: 'Favori',
   noSiteFound: 'Aucun site ne correspond.',
 
   period: 'Période',
@@ -712,6 +714,7 @@ const nl: Strings = {
   globeNote: 'Elk punt duidt een land aan waar uw bezoekers vandaan komen.',
   findSite: 'Een site zoeken…',
   goToSite: 'Naar een site gaan',
+  favorite: 'Favoriet',
   noSiteFound: 'Geen site gevonden.',
 
   period: 'Periode',

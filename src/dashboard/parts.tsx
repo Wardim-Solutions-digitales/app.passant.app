@@ -1,7 +1,10 @@
 import { type ReactNode, useEffect, useState } from 'react';
 
-import { PERIODS, type Period } from '../shared/types';
+import { PERIODS, type Period, type SiteInfo } from '../shared/types';
+import { api } from './api';
 import { t } from './i18n';
+import { Icon, RowMark } from './icons';
+import { markOf } from './marks';
 
 const REFRESH_MS = 30_000;
 // A long period reads many stored days and hardly moves: refreshing it every
@@ -43,7 +46,7 @@ export function usePolled<T>(key: string, load: () => Promise<T>, every = REFRES
 }
 
 /** Title of a page, who is there now, and the period the figures cover. */
-export function PageHead(props: { title: string; subtitle?: string | null; live: number | null; period: Period; onPeriod: (period: Period) => void; action?: ReactNode }) {
+export function PageHead(props: { title: ReactNode; subtitle?: string | null; live: number | null; period: Period; onPeriod: (period: Period) => void; action?: ReactNode }) {
   return (
     <div className="top">
       <div>
@@ -141,5 +144,30 @@ export function TimezoneSelect({ value, onChange }: { value: string; onChange: (
         <option key={zone}>{zone}</option>
       ))}
     </select>
+  );
+}
+
+/** A site's own icon, kept by this server, or its initial while there is none. */
+export function SiteMark({ site }: { site: SiteInfo }) {
+  return site.icon ? <img className="mark" src={`/api/sites/${site.id}/icon`} alt="" width={16} height={16} /> : <RowMark mark={markOf('referrer', site.domain)} />;
+}
+
+/** Marks a site as a favourite of the reader: it comes first in their lists. */
+export function Star({ site, onChanged }: { site: SiteInfo; onChanged: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false);
+  const on = !!site.favorite;
+  const toggle = () => {
+    setBusy(true);
+    api
+      .favorite(site.id, !on)
+      .then(onChanged)
+      // Nothing changed: the star shows as it was.
+      .catch(() => undefined)
+      .finally(() => setBusy(false));
+  };
+  return (
+    <button type="button" className="star" aria-pressed={on} aria-label={`${t.favorite} – ${site.domain}`} title={t.favorite} disabled={busy} onClick={toggle}>
+      <Icon name="star" />
+    </button>
   );
 }

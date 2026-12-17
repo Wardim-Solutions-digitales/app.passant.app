@@ -26,12 +26,15 @@ export function scriptIn(html: string, page: string, origin: string): 'here' | '
 }
 
 /** The first bytes of a page, as text. */
-async function headOf(response: Response): Promise<string> {
+const headOf = async (response: Response) => new TextDecoder().decode(await firstBytes(response, MAX_BYTES));
+
+/** The first `max` bytes of a body, or a few more: reading stops there. */
+export async function firstBytes(response: Response, max: number): Promise<Uint8Array> {
   const reader = response.body?.getReader();
-  if (!reader) return '';
+  if (!reader) return new Uint8Array();
   const parts: Uint8Array[] = [];
   let size = 0;
-  while (size < MAX_BYTES) {
+  while (size < max) {
     const { done, value } = await reader.read();
     if (done) break;
     parts.push(value);
@@ -44,7 +47,7 @@ async function headOf(response: Response): Promise<string> {
     bytes.set(part, at);
     at += part.length;
   }
-  return new TextDecoder().decode(bytes);
+  return bytes;
 }
 
 // shortcut: no limit on how often someone who reads a site checks it; each check is one request

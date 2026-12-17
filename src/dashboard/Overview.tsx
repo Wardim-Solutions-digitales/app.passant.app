@@ -5,16 +5,27 @@ import { ApiError, api } from './api';
 import { fmt, t } from './i18n';
 import { Icon } from './icons';
 import { SORTS, type Sort, type SortBy, arrange, pathOf } from './order';
-import { Field, PageHead, Tiles, TimezoneSelect, localTimezone, refreshOf, usePolled } from './parts';
+import { Field, PageHead, SiteMark, Star, Tiles, TimezoneSelect, localTimezone, refreshOf, usePolled } from './parts';
 
 /** Where the form to add a site opens, on top of this page: the bar's + leads here from anywhere. */
 export const NEW_SITE = '#/sites/new';
 
 /** Every site of the account on one page: the totals, then a card per site. */
-export function Overview(props: { period: Period; onPeriod: (period: Period) => void; canAdd: boolean; mayAdd: boolean; adding: boolean; onAdded: (site: SiteInfo) => void }) {
+export function Overview(props: {
+  period: Period;
+  onPeriod: (period: Period) => void;
+  /** The reader's sites, with their favourites and icons. */
+  known: SiteInfo[];
+  onFavorite: () => Promise<unknown>;
+  canAdd: boolean;
+  mayAdd: boolean;
+  adding: boolean;
+  onAdded: (site: SiteInfo) => void;
+}) {
   const { period } = props;
   const { data, stale, failed } = usePolled(period, () => api.overview(period), refreshOf(period));
-  const sites = data?.sites ?? [];
+  const known = new Map(props.known.map((site) => [site.id, site]));
+  const sites = (data?.sites ?? []).map((summary) => ({ ...summary, site: known.get(summary.site.id) ?? summary.site }));
   const sum = (key: 'live' | 'visitors' | 'sessions' | 'pageviews' | 'events') => sites.reduce((total, s) => total + s[key], 0);
   const [sort, setSort] = useState(storedSort);
   const [search, setSearch] = useState('');
@@ -99,6 +110,7 @@ export function Overview(props: { period: Period; onPeriod: (period: Period) => 
             {shown.map((summary) => (
               <li key={summary.site.id}>
                 <SiteCard summary={summary} />
+                <Star site={summary.site} onChanged={props.onFavorite} />
               </li>
             ))}
           </ul>
@@ -141,7 +153,7 @@ function SiteCard({ summary }: { summary: SiteSummary }) {
   return (
     <a className="card site" href={pathOf(summary.site)}>
       <span className="site-head">
-        <strong>{summary.site.domain}</strong>
+        <strong><SiteMark site={summary.site} />{summary.site.domain}</strong>
         {summary.live > 0 && (
           <span className="live">
             <span className="dot on" aria-hidden="true" />

@@ -25,6 +25,12 @@ describe('arrange', () => {
     expect(domains(arrange(list, { by: 'name', desc: true }, ''))[0]).toBe('garage-lambert.example');
   });
 
+  it('puts the favourites first, each group in the order asked', () => {
+    const marked = list.map((s) => (s.site.id === 1 ? { ...s, site: { ...s.site, favorite: true } } : s));
+    expect(domains(arrange(marked, { by: 'name', desc: false }, ''))).toEqual(['garage-lambert.example', 'atelier.example', 'boulangerie-martin.example']);
+    expect(domains(arrange(marked, { by: 'visitors', desc: true }, ''))).toEqual(['garage-lambert.example', 'boulangerie-martin.example', 'atelier.example']);
+  });
+
   it('sorts by a figure, ties by name', () => {
     expect(domains(arrange(list, { by: 'visitors', desc: true }, ''))).toEqual(['boulangerie-martin.example', 'atelier.example', 'garage-lambert.example']);
     expect(domains(arrange(list, { by: 'visitors', desc: false }, ''))).toEqual(['atelier.example', 'garage-lambert.example', 'boulangerie-martin.example']);

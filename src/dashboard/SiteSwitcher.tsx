@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 
 import type { SiteInfo } from '../shared/types';
 import { t } from './i18n';
+import { SiteMark } from './parts';
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -68,7 +69,7 @@ export function SiteSwitcher(props: { sites: SiteInfo[]; current?: SiteInfo; onP
   return (
     <div className="switch" onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}>
       <button ref={trigger} type="button" className="switcher" aria-haspopup="listbox" aria-expanded={open} onClick={() => (open ? setOpen(false) : show())}>
-        <span className="switcher-name">{current ? current.domain : t.goToSite}</span>
+        <span className="switcher-name">{current ? <><SiteMark site={current} />{current.domain}</> : t.goToSite}</span>
         <kbd aria-hidden="true">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
       </button>
       {open && (
@@ -104,7 +105,7 @@ export function SiteSwitcher(props: { sites: SiteInfo[]; current?: SiteInfo; onP
                 onMouseMove={() => setActive(index)}
                 onClick={() => pick(option)}
               >
-                <span className="switcher-name">{option ? option.domain : t.allSites}{option?.name && <span className="muted"> · {option.name}</span>}</span>
+                <span className="switcher-name">{option ? <><SiteMark site={option} />{option.domain}</> : t.allSites}{option?.name && <span className="muted"> · {option.name}</span>}</span>
                 {(option ? option.id === current?.id : !current) && <span className="here" aria-hidden="true">✓</span>}
               </li>
             ))}

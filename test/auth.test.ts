@@ -17,7 +17,7 @@ describe('first-run setup', () => {
     expect(me).toEqual({
       needsSetup: false,
       user: { email: OWNER.email, role: 'owner' },
-      sites: [{ id: 1, domain: 'example.com', timezone: 'Europe/Brussels', name: null, share: null }],
+      sites: [{ id: 1, domain: 'example.com', timezone: 'Europe/Brussels', name: null, share: null, favorite: false, icon: false }],
     });
   });
 

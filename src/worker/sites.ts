@@ -6,8 +6,8 @@
 import type { Context } from 'hono';
 
 import { DIMENSIONS, type Dimension, type Filters, MAX_SITE_NAME, PERIODS, type Period } from '../shared/types';
-import { owner } from './access';
-import { type AppEnv, bodyOf, sourceOf, text } from './auth';
+import { MAY_READ, owner } from './access';
+import { type AppEnv, bodyOf, currentUser, sourceOf, text } from './auth';
 import { GOALS, type SiteRow, type getOrigins, type getStats } from './stats';
 import { isTimezone, localParts, shiftDay } from './time';
 import { hex } from './visitor';
@@ -60,10 +60,25 @@ export async function eraseSite(db: D1Database, id: number): Promise<void> {
   // plan), so a site with a very long history may need a quieter day; batch by
   // day if that ever bites.
   await db.batch(
-    ['sessions', 'stats_daily', 'site_access', 'goals', 'sites'].map((table) =>
+    ['sessions', 'stats_daily', 'site_access', 'goals', 'favorites', 'site_icons', 'sites'].map((table) =>
       db.prepare(`DELETE FROM ${table} WHERE ${table === 'sites' ? 'id' : 'site_id'} = ?`).bind(id),
     ),
   );
+}
+
+/** Mark a site as a favourite of whoever reads it (PUT), or take the mark off (DELETE). */
+export async function favorite(c: AppContext): Promise<Response> {
+  const user = await currentUser(c);
+  if (!user) return c.json({ error: 'unauthorized' }, 401);
+  const id = Number(c.req.param('id')) || 0;
+  const site = await c.env.DB.prepare(`SELECT s.id FROM sites s JOIN memberships m ON m.org_id = s.org_id WHERE s.id = ? AND m.user_id = ? AND ${MAY_READ}`)
+    .bind(id, user.id)
+    .first();
+  if (!site) return c.json({ error: 'not_found' }, 404);
+  await c.env.DB.prepare(c.req.method === 'PUT' ? 'INSERT OR IGNORE INTO favorites (user_id, site_id) VALUES (?, ?)' : 'DELETE FROM favorites WHERE user_id = ? AND site_id = ?')
+    .bind(user.id, id)
+    .run();
+  return c.json({ ok: true });
 }
 
 /** The site and everything counted for it. Cannot be undone. */

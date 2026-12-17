@@ -60,6 +60,12 @@ use it, so a developer invited as a viewer can check their own work. A script
 added by a tag manager is not in the page itself: open the site, and your visit
 should show.
 
+**Favourites and site icons.** The star on a site puts it first in All sites and
+in the site switcher; each person has their own, viewers included. Each site also
+shows its own icon: once a week the hourly task opens the site's home page from
+your instance, as the installation check does, and keeps the icon it names (an
+image of 100 kB at most). The dashboard then asks only your instance for it.
+
 To follow another site, use the **+** in the top bar, or **Add a site** at the
 head of **All sites**: the same
 line goes on that site too, and each site keeps its own time zone. The
