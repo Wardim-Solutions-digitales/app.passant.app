@@ -419,3 +419,7 @@ Passant is licensed under the [GNU AGPL v3](LICENSE).
 The user-agent parsing and the daily-salt approach are adapted from
 [Edgemetry](https://github.com/hayaran/Edgemetry) by Nitin Hayaran (MIT). See
 [NOTICE](NOTICE).
+
+The country flags come from [flag-icons](https://github.com/lipis/flag-icons) (MIT) and
+the logos of sources and browsers from [Simple Icons](https://simpleicons.org) (CC0). The
+dashboard serves them itself: opening it asks nothing of another site.

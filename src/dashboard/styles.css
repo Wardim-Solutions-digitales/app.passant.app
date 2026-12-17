@@ -344,6 +344,11 @@ table.narrow :is(th, td):nth-child(3) { display: none; }
 button.name { width: 100%; padding: 0; border: 0; border-radius: 0; background: none; text-align: left; font-weight: inherit; }
 button.name:hover { text-decoration: underline; }
 button.name[aria-pressed='true'] { font-weight: 650; }
+/* A logo, flag or initial before a row's name, for the eye to find it faster. */
+.mark { display: inline-block; width: 16px; height: 16px; margin-right: 0.5em; vertical-align: -3px; color: var(--muted); }
+.mark svg { display: block; }
+.mark.flag { width: 20px; height: 15px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); vertical-align: -2px; object-fit: cover; }
+.mark.letter { overflow: hidden; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; letter-spacing: -0.02em; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; font-size: 0.9rem; }
 .chip { max-width: 100%; padding: 0.25rem 0.75rem; border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip:hover { border-color: var(--text); }

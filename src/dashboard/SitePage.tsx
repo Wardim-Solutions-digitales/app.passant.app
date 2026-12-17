@@ -5,6 +5,8 @@ import { DIMENSIONS, type Dimension, type Filters, type GoalFigures, ORIGINS, ty
 import { Chart } from './Chart';
 import { Globe, type Mark } from './Globe';
 import { fmt, t } from './i18n';
+import { RowMark } from './icons';
+import { markOf } from './marks';
 import { PageHead, Snippet, Tiles, SLOW_REFRESH_MS, refreshOf, usePolled } from './parts';
 import { placeOf } from './places';
 import { CheckInstall, toGoals } from './SiteSettings';
@@ -382,7 +384,7 @@ function OriginsCard({ stats, load, id }: { stats: Stats; load: () => Promise<Or
               <tr key={row.val}>
                 <th scope="row">
                   <span className="share" style={{ width: `${(row.reached / max) * 100}%` }} aria-hidden="true" />
-                  <span className="name">{rowLabel(dim, row.val)}</span>
+                  <span className="name"><RowMark mark={markOf(dim, row.val)} />{rowLabel(dim, row.val)}</span>
                 </th>
                 <td>{fmt.int(row.visitors)}</td>
                 <td>{fmt.int(row.reached)}</td>
@@ -439,6 +441,7 @@ function Rows(props: { stats: Stats; dim: Table; limit?: number; full?: boolean;
                   title={t.filterOn(row.label)}
                   onClick={() => toggle(row.on, row.val)}
                 >
+                  <RowMark mark={markOf(row.on, row.val)} />
                   {row.label}
                 </button>
               </th>
