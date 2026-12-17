@@ -7,6 +7,16 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-17
+
+Nothing to change in the database.
+
+### Added
+
+- All sites shows how each figure moved against the period before, in percent: on the totals
+  and on each site's card, as a site's own page already did. A site not yet followed for the
+  whole period before shows no change, and the totals show one only when every site has it.
+
 ## [0.11.2] - 2026-12-17
 
 Nothing to change in the database.
