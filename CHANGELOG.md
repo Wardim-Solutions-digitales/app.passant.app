@@ -7,6 +7,20 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-17
+
+Nothing to change in the database.
+
+### Added
+
+- The dashboard in Dutch, for a browser set to Dutch. Not yet read by a native
+  speaker.
+
+### Fixed
+
+- No space before the colon after a site's domain in English; long figure names
+  on the site cards break instead of running into each other.
+
 ## [0.9.2] - 2026-12-17
 
 Nothing to change in the database.
