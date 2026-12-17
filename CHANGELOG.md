@@ -7,6 +7,17 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-17
+
+Nothing to change in the database.
+
+### Added
+
+- A logo before the common sources (Google, Facebook, Instagram, LinkedIn, ChatGPT…) and
+  browsers, an initial in a colour of its own before any other, a flag before each country
+  and an icon before each device. All are served by the instance itself: opening the
+  dashboard asks nothing of another site.
+
 ## [0.9.5] - 2026-12-17
 
 Nothing to change in the database.
