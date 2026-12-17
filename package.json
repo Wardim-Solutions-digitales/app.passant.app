@@ -1,6 +1,6 @@
 {
   "name": "passant",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "private": true,
   "type": "module",
   "description": "Privacy-friendly web analytics that runs entirely on Cloudflare (Workers + D1).",

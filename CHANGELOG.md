@@ -7,6 +7,22 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-17
+
+Nothing to change in the database.
+
+### Added
+
+- Two options for an instance that adds its own rules, both unused by a
+  self-hosted one: a notice at the top of every page is shown as a warning only
+  when it says so, and the way to add a site can be hidden while adding is refused.
+
+### Fixed
+
+- Devices read in the language of the page ("Ordinateur", "Tablette", "Mobiel").
+- No space before the colon of an active filter in English and Dutch.
+- The links that invite to choose a goal open the settings on the goals.
+
 ## [0.9.3] - 2026-12-17
 
 Nothing to change in the database.
