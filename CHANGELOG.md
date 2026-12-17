@@ -7,6 +7,15 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-17
+
+Nothing to change in the database.
+
+### Fixed
+
+- On a phone, the dates under a chart of a week no longer touch: one in two is shown,
+  the last day included.
+
 ## [0.9.4] - 2026-12-17
 
 Nothing to change in the database.
