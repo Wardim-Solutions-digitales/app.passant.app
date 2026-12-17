@@ -249,6 +249,10 @@ const en = {
     unreachable: (domain: string, status?: number) => `Passant could not open https://${domain}/${status ? ` (error ${status})` : ''}. Check that the site is online.`,
   },
   installWaiting: 'No visit recorded yet. Once the script is in place, visits show up here within a minute.',
+  firstSteps: 'First steps',
+  stepCheck: 'Then check that it is there:',
+  stepGoal: 'Choose what this site should bring in, such as quote requests. Clicks on a phone number, an email address or WhatsApp are counted with nothing to add.',
+  stepGoalLink: 'Set a goal',
   copy: 'Copy',
   copied: 'Copied',
 };
@@ -505,6 +509,10 @@ const fr: Strings = {
     unreachable: (domain, status) => `Passant n’a pas pu ouvrir https://${domain}/${status ? ` (erreur ${status})` : ''}. Vérifiez que le site est en ligne.`,
   },
   installWaiting: "Aucune visite enregistrée pour l'instant. Une fois le script en place, les visites apparaissent ici en moins d'une minute.",
+  firstSteps: 'Premiers pas',
+  stepCheck: 'Vérifiez ensuite qu’elle y est :',
+  stepGoal: 'Choisissez ce que ce site doit apporter, comme des demandes de devis. Les clics sur un numéro de téléphone, une adresse e-mail ou WhatsApp sont comptés sans rien ajouter.',
+  stepGoalLink: 'Choisir un objectif',
   copy: 'Copier',
   copied: 'Copié',
 };

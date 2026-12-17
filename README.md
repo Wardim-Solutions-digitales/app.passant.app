@@ -50,6 +50,9 @@ The dashboard shows the exact line to paste before `</head>`:
 The site's domain must match the one you registered (`www.` is ignored). Visits
 appear in the dashboard within a minute.
 
+Until a site has had its first visit, its page shows these first steps in order:
+the line to paste, the check below, and, for owners, a link to choose a goal.
+
 **Check the installation**, under that line in the site's settings, opens the
 home page of the site from your instance and says whether the line is there, or
 a Passant script of another address, or none. Anyone who can read the site can

@@ -52,7 +52,7 @@ export function SiteSettings({ site, owner, onChanged, onGoals }: { site: SiteIn
 
 /** A button that asks first, runs its action once, and says if it failed. */
 /** Opens the site's home page from Passant, and says whether the script is there. */
-function CheckInstall({ site }: { site: SiteInfo }) {
+export function CheckInstall({ site }: { site: SiteInfo }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [answer, setAnswer] = useState<InstallCheck | null>(null);

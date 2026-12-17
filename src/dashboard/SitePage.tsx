@@ -7,6 +7,7 @@ import { Globe, type Mark } from './Globe';
 import { fmt, t } from './i18n';
 import { PageHead, Snippet, Tiles, SLOW_REFRESH_MS, refreshOf, usePolled } from './parts';
 import { placeOf } from './places';
+import { CheckInstall } from './SiteSettings';
 
 /** The sections of a site, in the order of the bar. The first is the home of the site. */
 export const TABS = ['overview', 'pages', 'sources', 'geo', 'tech', 'events', 'settings'] as const;
@@ -70,7 +71,7 @@ export function SitePage(props: {
       ) : data ? (
         // Keyed by section: a new section fades in, a refresh of the figures does not.
         <main key={tab} className={stale ? 'panel stale' : 'panel'} aria-busy={stale}>
-          {tab === 'overview' && <OverviewTab base={base} canSetUp={props.tabs.includes('settings')} stats={data} />}
+          {tab === 'overview' && <OverviewTab base={base} site={site} owner={!!props.owner} canSetUp={props.tabs.includes('settings')} stats={data} />}
           {tab === 'pages' && <Detail stats={data} dims={['page', 'entry', 'exit']} />}
           {tab === 'sources' && <Detail stats={data} dims={['referrer', 'utm_source', 'utm_medium', 'utm_campaign']} />}
           {tab === 'geo' && <Geography stats={data} />}
@@ -235,11 +236,31 @@ const SUMMARY: Array<[Table, Tab]> = [
 ];
 const SUMMARY_ROWS = 5;
 
-function OverviewTab({ base, canSetUp, stats }: { base: string; canSetUp: boolean; stats: Stats }) {
+function OverviewTab({ base, site, owner, canSetUp, stats }: { base: string; site: SiteInfo; owner: boolean; canSetUp: boolean; stats: Stats }) {
   return (
     <>
       <Headline stats={stats} />
-      {canSetUp && stats.quietSince ? (
+      {/* A site that never had a visit: what to do, in order, until the first one comes. */}
+      {stats.firstDay === null ? (
+        <section className="card">
+          <h2>{t.firstSteps}</h2>
+          <ol className="steps">
+            <li>
+              {t.installIntro} <strong>{site.domain}</strong> :
+              <Snippet code={`<script defer src="${location.origin}/p.js"></script>`} />
+            </li>
+            <li>
+              {t.stepCheck}
+              <CheckInstall site={site} />
+            </li>
+            {owner && (
+              <li>
+                {t.stepGoal} <a href={hrefOf(base, 'settings')}>{t.stepGoalLink}</a>
+              </li>
+            )}
+          </ol>
+        </section>
+      ) : canSetUp && stats.quietSince ? (
         <p className="notice alert">{t.quietSite(fmt.fullDay(stats.quietSince))} <a href={hrefOf(base, 'settings')}>{t.seeScript}</a></p>
       ) : stats.totals.sessions === 0 && !stats.quietSince && (
         <p className="notice">{t.installWaiting} {canSetUp && <a href={hrefOf(base, 'settings')}>{t.seeScript}</a>}</p>

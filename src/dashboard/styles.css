@@ -183,6 +183,9 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 /* Something to look at, not only to know. */
 .notice.alert { border: 1px solid var(--danger); color: var(--text); }
 .page > .notice { margin-bottom: 1.25rem; }
+/* The first steps of a new site: room between them, the line and the button under their sentence. */
+.steps { display: grid; gap: 1rem; margin: 0; padding-left: 1.25rem; }
+.steps li > :not(:first-child) { margin: 0.5rem 0 0; }
 
 /* Sections of a site: a bar that stays in reach, and scrolls sideways on a phone. */
 .site-tabs { position: sticky; top: 0; z-index: 2; display: flex; gap: 0.25rem; margin: 0 calc(-1 * clamp(1rem, 3vw, 1.5rem)) 1.25rem; padding: 0 clamp(1rem, 3vw, 1.5rem); overflow-x: auto; scrollbar-width: none; background: var(--page); border-bottom: 1px solid var(--line); }
