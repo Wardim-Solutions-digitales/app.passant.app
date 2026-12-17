@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from 'react';
 
-import { CLICKS, GOAL_KINDS, type Goal, MAX_SITE_NAME, type GoalInput, type GoalKind, type SiteInfo } from '../shared/types';
+import { CLICKS, GOAL_KINDS, type Goal, MAX_SITE_NAME, type GoalInput, type GoalKind, type InstallCheck, type SiteInfo } from '../shared/types';
 import { ApiError, api } from './api';
 import { fmt, t } from './i18n';
 import { Field, Snippet, TimezoneSelect } from './parts';
@@ -17,6 +17,7 @@ export function SiteSettings({ site, owner, onChanged, onGoals }: { site: SiteIn
         <h2>{t.installTitle}</h2>
         <p className="muted">{t.installIntro} <strong>{site.domain}</strong> :</p>
         <Snippet code={`<script defer src="${location.origin}/p.js"></script>`} />
+        <CheckInstall site={site} />
       </section>
       <section className="card">
         <h2>{t.eventsTitle}</h2>
@@ -50,6 +51,28 @@ export function SiteSettings({ site, owner, onChanged, onGoals }: { site: SiteIn
 }
 
 /** A button that asks first, runs its action once, and says if it failed. */
+/** Opens the site's home page from Passant, and says whether the script is there. */
+function CheckInstall({ site }: { site: SiteInfo }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [answer, setAnswer] = useState<InstallCheck | null>(null);
+  const run = () => {
+    setBusy(true);
+    setFailed(false);
+    api
+      .checkInstall(site.id)
+      .then(setAnswer, () => setFailed(true))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <>
+      <p><button type="button" disabled={busy} onClick={run}>{busy ? t.installChecking : t.installCheck}</button></p>
+      {failed && <p role="alert" className="form-error">{t.error}</p>}
+      {answer && <p role="status" className={answer.result === 'here' ? 'notice' : 'notice alert'}>{t.installResult[answer.result](site.domain, answer.status)}</p>}
+    </>
+  );
+}
+
 function Act(props: { label: string; confirm?: string; run: () => Promise<unknown> }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);

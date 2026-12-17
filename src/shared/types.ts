@@ -225,3 +225,10 @@ export interface Overview {
   period: Period | null;
   sites: SiteSummary[];
 }
+
+/** What Passant found on a site's home page: its script, another Passant script, none, or no page at all. */
+export interface InstallCheck {
+  result: 'here' | 'elsewhere' | 'none' | 'unreachable';
+  /** The HTTP status, when the page answered with an error. */
+  status?: number;
+}

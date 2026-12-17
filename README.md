@@ -50,6 +50,13 @@ The dashboard shows the exact line to paste before `</head>`:
 The site's domain must match the one you registered (`www.` is ignored). Visits
 appear in the dashboard within a minute.
 
+**Check the installation**, under that line in the site's settings, opens the
+home page of the site from your instance and says whether the line is there, or
+a Passant script of another address, or none. Anyone who can read the site can
+use it, so a developer invited as a viewer can check their own work. A script
+added by a tag manager is not in the page itself: open the site, and your visit
+should show.
+
 To follow another site, use the **+** in the top bar, or **Add a site** at the
 head of **All sites**: the same
 line goes on that site too, and each site keeps its own time zone. The

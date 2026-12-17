@@ -9,6 +9,7 @@ import { MAY_READ, acceptInvite, acceptReset, cancelInvite, createInvite, create
 import { type AppEnv, DOMAIN, bodyOf, changePassword, currentUser, login, setup, signOut, sourceOf, text } from './auth';
 import { createGoal, deleteGoal, listGoals, updateGoal } from './goals';
 import { collect, domainFrom } from './ingest';
+import { checkInstall } from './install';
 import { mcp } from './mcp';
 import { deleteSite, filtersFrom, nameOf, readShared, shareSite, sharedFigures, unshareSite, updateSite } from './sites';
 import { GOALS, type SiteRow, getOrigins, getOverview, getStats } from './stats';
@@ -127,6 +128,7 @@ const figures = (read: typeof getStats | typeof getOrigins) => async (c: Context
 };
 app.get('/api/sites/:id/stats', figures(getStats));
 app.get('/api/sites/:id/origins', figures(getOrigins));
+app.post('/api/sites/:id/install', checkInstall);
 
 // A site's settings, its deletion and its public link: owners only (sites.ts checks it).
 app.put('/api/sites/:id', updateSite);

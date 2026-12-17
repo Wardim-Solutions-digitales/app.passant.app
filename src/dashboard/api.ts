@@ -1,5 +1,5 @@
 import { stretchPassword } from '../shared/password';
-import type { ApiKey, Filters, Goal, GoalInput, Me, Origins, Overview, People, Period, Role, SetupInput, SiteInfo, SiteInput, Stats } from '../shared/types';
+import type { ApiKey, Filters, Goal, GoalInput, InstallCheck, Me, Origins, Overview, People, Period, Role, SetupInput, SiteInfo, SiteInput, Stats } from '../shared/types';
 
 export class ApiError extends Error {
   constructor(
@@ -37,6 +37,7 @@ export const api = {
   addSite: (input: SiteInput) => request<{ site: SiteInfo }>('/api/sites', input),
   updateSite: (id: number, change: { timezone: string; name: string }) => request<{ ok: true }>(`/api/sites/${id}`, change, 'PUT'),
   deleteSite: (id: number) => request<{ ok: true }>(`/api/sites/${id}`, undefined, 'DELETE'),
+  checkInstall: (id: number) => request<InstallCheck>(`/api/sites/${id}/install`, {}),
   share: (id: number) => request<{ token: string }>(`/api/sites/${id}/share`, {}, 'PUT'),
   unshare: (id: number) => request<{ ok: true }>(`/api/sites/${id}/share`, undefined, 'DELETE'),
   goals: (id: number) => request<{ goals: Goal[]; events: string[] }>(`/api/sites/${id}/goals`),
