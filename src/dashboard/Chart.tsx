@@ -73,7 +73,7 @@ export function Chart({ series, step }: { series: Stats['series']; step: Step })
             </button>
           ))}
         </div>
-        <div className="ticks" style={{ gridTemplateColumns: `repeat(${series.length}, 1fr)` }} aria-hidden="true">
+        <div className={every === 1 ? 'ticks each' : 'ticks'} style={{ gridTemplateColumns: `repeat(${series.length}, 1fr)` }} aria-hidden="true">
           {series.map((p, index) => (
             <span key={p.t}>{index % every === 0 ? label(p.t) : ''}</span>
           ))}

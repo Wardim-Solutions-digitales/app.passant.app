@@ -293,6 +293,8 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .bar { display: block; width: 100%; max-width: 24px; min-height: 0; background: var(--series); border-radius: 4px 4px 0 0; }
 .ticks { display: grid; height: 1.5rem; align-items: end; color: var(--muted); font-size: 0.75rem; }
 .ticks span { white-space: nowrap; text-align: center; overflow: visible; min-width: 0; }
+/* A label under every bar does not fit a phone: keep one in two, the last day included. */
+@media (max-width: 34rem) { .ticks.each span:nth-last-child(even) { visibility: hidden; } }
 
 /* Breakdown tables */
 /* Pages and events side by side, then the three smaller cards. */
