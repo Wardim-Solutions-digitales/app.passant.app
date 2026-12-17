@@ -5,7 +5,7 @@ import { ApiError, api } from './api';
 import { fmt, t } from './i18n';
 import { Icon } from './icons';
 import { SORTS, type Sort, type SortBy, arrange, pathOf } from './order';
-import { Field, PageHead, SiteMark, Star, Tiles, TimezoneSelect, localTimezone, refreshOf, usePolled } from './parts';
+import { Field, PageHead, SiteMark, Star, Tiles, changeOf, TimezoneSelect, localTimezone, refreshOf, usePolled } from './parts';
 
 /** Where the form to add a site opens, on top of this page: the bar's + leads here from anywhere. */
 export const NEW_SITE = '#/sites/new';
@@ -35,6 +35,10 @@ export function Overview(props: {
   };
   const quiet = sites.filter((s) => s.quietSince !== null);
   const withGoals = sites.filter((s) => s.goals !== null);
+  // The totals compare only when every site has a period before to compare with.
+  const comparable = sites.length > 0 && sites.every((s) => s.previous !== null);
+  const before = (figure: (s: SiteSummary) => number | null | undefined, among = sites) =>
+    comparable ? among.reduce((total, s) => total + (figure(s) ?? 0), 0) : null;
   const shown = arrange(sites, sort, search);
   const sortLabel: Record<SortBy, string> = { name: t.sortName, visitors: t.visitors, sessions: t.visits, pageviews: t.pageviews, goals: t.goal, events: t.event };
   const order = sort.by === 'name' ? (sort.desc ? t.orderZA : t.orderAZ) : sort.desc ? t.orderHigh : t.orderLow;
@@ -72,17 +76,18 @@ export function Overview(props: {
           )}
           <Tiles
             tiles={[
-              { label: t.visitors, value: fmt.int(sum('visitors')), note: period === 'today' ? undefined : t.visitorsNote },
-              { label: t.visits, value: fmt.int(sum('sessions')) },
-              { label: t.pageviews, value: fmt.int(sum('pageviews')) },
+              { label: t.visitors, value: fmt.int(sum('visitors')), change: changeOf(sum('visitors'), before((s) => s.previous?.visitors)), note: period === 'today' ? undefined : t.visitorsNote },
+              { label: t.visits, value: fmt.int(sum('sessions')), change: changeOf(sum('sessions'), before((s) => s.previous?.sessions)) },
+              { label: t.pageviews, value: fmt.int(sum('pageviews')), change: changeOf(sum('pageviews'), before((s) => s.previous?.pageviews)) },
               withGoals.length > 0
                 ? {
                     label: t.goal,
                     value: fmt.int(withGoals.reduce((total, s) => total + s.goals!, 0)),
+                    change: changeOf(withGoals.reduce((total, s) => total + s.goals!, 0), before((s) => s.previous?.goals, withGoals)),
                     note: withGoals.length < sites.length ? `${t.goalsNote} ${t.goalsSitesNote(withGoals.length)}` : t.goalsNote,
                     key: true,
                   }
-                : { label: t.event, value: fmt.int(sum('events')), key: true },
+                : { label: t.event, value: fmt.int(sum('events')), change: changeOf(sum('events'), before((s) => s.previous?.events)), key: true },
             ]}
           />
           {sites.length > 1 && (
@@ -144,11 +149,12 @@ function storeSort(sort: Sort): void {
 
 function SiteCard({ summary }: { summary: SiteSummary }) {
   const max = Math.max(1, ...summary.series);
-  const figures: Array<[string, number]> = [
-    [t.visitors, summary.visitors],
-    [t.visits, summary.sessions],
-    [t.pageviews, summary.pageviews],
-    summary.goals === null ? [t.event, summary.events] : [t.goal, summary.goals],
+  const then = summary.previous;
+  const figures: Array<[string, number, number | null | undefined]> = [
+    [t.visitors, summary.visitors, then?.visitors],
+    [t.visits, summary.sessions, then?.sessions],
+    [t.pageviews, summary.pageviews, then?.pageviews],
+    summary.goals === null ? [t.event, summary.events, then?.events] : [t.goal, summary.goals, then?.goals],
   ];
   return (
     <a className="card site" href={pathOf(summary.site)}>
@@ -170,12 +176,23 @@ function SiteCard({ summary }: { summary: SiteSummary }) {
         ))}
       </span>
       <dl className="site-figures">
-        {figures.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{fmt.int(value)}</dd>
-          </div>
-        ))}
+        {figures.map(([label, value, before]) => {
+          const change = changeOf(value, before);
+          return (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>
+                {fmt.int(value)}
+                {change && (
+                  <small className="change" title={change.label}>
+                    {change.text}
+                    <span className="sr-only"> {change.label}</span>
+                  </small>
+                )}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
     </a>
   );

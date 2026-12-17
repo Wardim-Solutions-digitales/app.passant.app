@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import { PERIODS, type Period, type SiteInfo } from '../shared/types';
 import { api } from './api';
-import { t } from './i18n';
+import { fmt, t } from './i18n';
 import { Icon, RowMark } from './icons';
 import { markOf } from './marks';
 
@@ -145,6 +145,12 @@ export function TimezoneSelect({ value, onChange }: { value: string; onChange: (
       ))}
     </select>
   );
+}
+
+/** How a figure moved since the period before; null when there is nothing to compare. */
+export function changeOf(now: number, then: number | null | undefined): { text: string; label: string } | null {
+  if (then == null || (then === 0 && now === 0)) return null;
+  return { text: then === 0 ? t.wasZero : fmt.change(now / then - 1), label: t.vsBefore(fmt.int(then)) };
 }
 
 /** A site's own icon, kept by this server, or its initial while there is none. */

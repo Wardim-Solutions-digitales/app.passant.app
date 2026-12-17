@@ -7,7 +7,7 @@ import { Globe, type Mark } from './Globe';
 import { fmt, t } from './i18n';
 import { RowMark } from './icons';
 import { markOf } from './marks';
-import { PageHead, Snippet, Tiles, SLOW_REFRESH_MS, refreshOf, usePolled } from './parts';
+import { PageHead, Snippet, Tiles, SLOW_REFRESH_MS, changeOf as change, refreshOf, usePolled } from './parts';
 import { placeOf } from './places';
 import { CheckInstall, toGoals } from './SiteSettings';
 
@@ -185,10 +185,6 @@ function Headline({ stats }: { stats: Stats }) {
   const named = stats.breakdowns.event.slice(0, 3).map((row) => `${fmt.event(row.val)} ${fmt.int(row.pageviews)}`);
   const reached = stats.goals.reduce((sum, goal) => sum + goal.visitors, 0);
   const before = stats.previous;
-  const change = (now: number, then: number | undefined) => {
-    if (then === undefined || (then === 0 && now === 0)) return null;
-    return { text: then === 0 ? t.wasZero : fmt.change(now / then - 1), label: t.vsBefore(fmt.int(then)) };
-  };
   return (
     <>
       <Tiles

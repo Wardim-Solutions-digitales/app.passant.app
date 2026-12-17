@@ -142,6 +142,7 @@ describe('overview of every site', () => {
         goals: null,
         quietSince: null,
         series: [0, 0, 0, 0, 0, 1, 1],
+        previous: null,
       },
       {
         site: { id: 2, domain: 'beta.example', timezone: 'UTC', name: null },
@@ -154,6 +155,7 @@ describe('overview of every site', () => {
         goals: null,
         quietSince: null,
         series: [0, 0, 0, 0, 0, 0, 1],
+        previous: null,
       },
     ]);
   });

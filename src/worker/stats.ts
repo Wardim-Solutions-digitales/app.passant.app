@@ -431,7 +431,16 @@ const summary = (hourly: boolean, goals: string) => `
     WHERE site_id = ?1 AND day IN (?3, ?5) AND last_ts >= ?6`;
 
 /** For a query on `sites s`: what `getOverview` needs of each site. */
-const SITE_COLUMNS = `s.id, s.domain, s.timezone, s.rolled_day, s.name, ${GOALS}, ${pulse('s.id')}`;
+const SITE_COLUMNS = `s.id, s.domain, s.timezone, s.rolled_day, s.name, ${GOALS}, ${pulse('s.id')},
+  (SELECT MIN(d) FROM (SELECT MIN(day) AS d FROM sessions WHERE site_id = s.id
+    UNION ALL SELECT MIN(day) FROM stats_daily WHERE site_id = s.id AND dim = 'total')) AS firstDay`;
+type Listed = SiteRow & Pulse & { firstDay: string | null };
+
+/** The sums of a site over the period before, to compare with. ?1 site, ?2..?3 days, ?4 rolled_day. */
+const before = (goals: string) => `
+  SELECT 'total' AS k, SUM(visitors) AS visitors, SUM(sessions) AS sessions, SUM(pageviews) AS pageviews FROM (${storedOrLive('total')})
+  UNION ALL SELECT 'event', 0, 0, events FROM (${EVENTS})
+  ${goals ? `UNION ALL SELECT 'goal', SUM(visitors), 0, 0 FROM (${goals})` : ''}`;
 
 /** The headline figures of every site the user may read, in name order. */
 export async function getOverview(db: D1Database, userId: number, period: Period, now: number): Promise<Overview> {
@@ -442,17 +451,17 @@ export async function getOverview(db: D1Database, userId: number, period: Period
        WHERE m.user_id = ? AND ${MAY_READ} ORDER BY s.domain`,
     )
     .bind(userId)
-    .all<SiteRow & Pulse>();
+    .all<Listed>();
   return overviewOf(db, results, period, now);
 }
 
 /** The same for every site of an organisation, over a period or any days. */
 export async function getOrgOverview(db: D1Database, org: number, period: Asked, now: number): Promise<Overview> {
-  const { results } = await db.prepare(`SELECT ${SITE_COLUMNS} FROM sites s WHERE s.org_id = ? ORDER BY s.domain`).bind(org).all<SiteRow & Pulse>();
+  const { results } = await db.prepare(`SELECT ${SITE_COLUMNS} FROM sites s WHERE s.org_id = ? ORDER BY s.domain`).bind(org).all<Listed>();
   return overviewOf(db, results, period, now);
 }
 
-async function overviewOf(db: D1Database, sites: Array<SiteRow & Pulse>, period: Asked, now: number): Promise<Overview> {
+async function overviewOf(db: D1Database, sites: Array<Listed>, period: Asked, now: number): Promise<Overview> {
   if (sites.length === 0) return { period: named(period), sites: [] };
 
   const ranges = sites.map((site) => resolvePeriod(period, site.timezone, now));
@@ -461,11 +470,33 @@ async function overviewOf(db: D1Database, sites: Array<SiteRow & Pulse>, period:
   const hourly = step === 'hour';
   // One statement per site in one batch, which D1 counts as a single query.
   // shortcut: tested with fifty sites; page this list if it gets slow.
-  const pieces = await db.batch<{ k: string; t: string; visitors: number; sessions: number; pageviews: number }>(
-    sites.map((site, i) =>
+  // A period the site was not yet followed for would read as a jump from nothing.
+  const earlier = sites.map((site, i) => {
+    const previous = ranges[i]!.previous;
+    return previous && site.firstDay !== null && site.firstDay <= previous.from ? previous : null;
+  });
+  const pieces = await db.batch<{ k: string; t: string; visitors: number; sessions: number; pageviews: number }>([
+    ...sites.map((site, i) =>
       db.prepare(summary(hourly, reached(kindsOf(goalsOf(site)), storedOrLive))).bind(site.id, ranges[i]!.from, ranges[i]!.to, site.rolled_day, shiftDay(ranges[i]!.to, -1), now - 300),
     ),
-  );
+    ...sites.flatMap((site, i) => {
+      const days = earlier[i];
+      return days ? [db.prepare(before(reached(kindsOf(goalsOf(site)), storedOrLive))).bind(site.id, days.from, days.to, site.rolled_day)] : [];
+    }),
+  ]);
+  let next = sites.length;
+  const previousOf = (i: number) => {
+    if (!earlier[i]) return null;
+    const rows = pieces[next++]!.results;
+    const row = (k: string) => rows.find((r) => r.k === k);
+    return {
+      visitors: row('total')?.visitors ?? 0,
+      sessions: row('total')?.sessions ?? 0,
+      pageviews: row('total')?.pageviews ?? 0,
+      events: row('event')?.pageviews ?? 0,
+      goals: goalsOf(sites[i]!).length > 0 ? (row('goal')?.visitors ?? 0) : null,
+    };
+  };
 
   return {
     period: named(period),
@@ -489,6 +520,7 @@ async function overviewOf(db: D1Database, sites: Array<SiteRow & Pulse>, period:
         goals: goalsOf(site).length > 0 ? (rowsOf('goal')[0]?.visitors ?? 0) : null,
         quietSince: quietSince(site, localParts(site.timezone, now).day),
         series: ticksOf(step, ranges[i]!).map((t) => points.get(t) ?? 0),
+        previous: previousOf(i),
       };
     }),
   };

@@ -7,6 +7,7 @@ const summary = (id: number, domain: string, visitors: number, events = 0): Site
   site: { id, domain, timezone: 'UTC', name: null },
   range: { from: '2026-03-05', to: '2026-03-11' },
   live: 0,
+  previous: null,
   visitors,
   sessions: visitors,
   pageviews: visitors * 2,

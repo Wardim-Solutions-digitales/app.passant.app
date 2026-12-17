@@ -226,6 +226,8 @@ export interface SiteSummary {
   quietSince: string | null;
   /** Visitors per hour for a single day, per month for `12m`, else per day; in the site's time zone. */
   series: number[];
+  /** The same sums over the period before; null for today, or for a site not yet followed then. */
+  previous: { visitors: number; sessions: number; pageviews: number; events: number; goals: number | null } | null;
 }
 
 export interface Overview {
