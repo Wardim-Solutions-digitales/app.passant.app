@@ -7,6 +7,26 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-17
+
+Nothing to change in the database.
+
+### Added
+
+- The site's icon on its public page too, sent with the page's answer: the page has no
+  account to fetch it with.
+
+### Changed
+
+- `npm run deploy` applies the migrations before the new code goes live, so a new table is
+  there when the code asks for it. On a first deploy, with no database yet, they still
+  come right after it.
+- On a phone, a site's sections wrap onto two lines instead of scrolling sideways.
+
+### Fixed
+
+- The public page shows the site's name under its domain, as 0.8.0 said it would.
+
 ## [0.11.0] - 2026-12-17
 
 `npm run deploy` adds two tables, `favorites` and `site_icons`.
