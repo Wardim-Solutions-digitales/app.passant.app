@@ -7,6 +7,19 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-18
+
+Nothing to change in the database.
+
+### Changed
+
+- The dashboard answers the hand better. Buttons, filter chips and site cards give a little when
+  pressed; the site switcher and the account menu grow out of the control that opened them.
+- While a page loads, grey shapes stand where the figures or the sites will be, instead of the
+  word "Loading". They show only once the wait is long enough to notice.
+- The copy button of the script comes back to "Copy" after two seconds, so a second copy is
+  confirmed too.
+
 ## [0.12.2] - 2026-12-17
 
 Nothing to change in the database.
@@ -521,7 +534,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.2...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.3...HEAD
+[0.12.3]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.11.2...v0.12.0
