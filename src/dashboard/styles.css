@@ -14,6 +14,8 @@
   --series-soft: #1b1a1714;
   --danger: #b42318;
   --live: #008a17;
+  /* Starts fast, so a press or an opening answers at once. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
   font: 15px/1.45 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -89,6 +91,11 @@ button.primary:hover:enabled { filter: brightness(1.08); }
 button.quiet { border-color: transparent; background: none; color: var(--muted); }
 button.quiet:hover { color: var(--text); }
 :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+/* What can be pressed gives a little under the finger. Not the rows, bars and tabs: they would shake a table. */
+/* :where() weighs nothing, so a control that lists its own transitions keeps them (each adds transform). */
+:where(button:not(.name, .bar-slot, .tabs button, .menu-panel button), .add-link, .bar-add, a.site) { transition: transform 0.16s var(--ease-out); }
+:where(button:not(.name, .bar-slot, .tabs button, .menu-panel button), .add-link, .bar-add):active:not(:disabled) { transform: scale(0.97); }
+a.site:active { transform: scale(0.99); }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; }
 
@@ -132,7 +139,7 @@ a.wordmark { text-decoration: none; }
 .switcher:hover, .switcher[aria-expanded='true'] { border-color: var(--muted); }
 .switcher-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .switcher kbd { flex: none; padding: 0.05rem 0.4rem; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font: inherit; font-size: 0.75rem; }
-.switch-panel { position: absolute; z-index: 10; top: calc(100% + 0.4rem); left: 0; width: min(22rem, calc(100vw - 2rem)); padding: 0.5rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); animation: panel-in 0.14s ease-out both; }
+.switch-panel { position: absolute; z-index: 10; top: calc(100% + 0.4rem); left: 0; width: min(22rem, calc(100vw - 2rem)); padding: 0.5rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); transform-origin: top left; animation: pop-in 0.16s var(--ease-out) both; }
 .switch-panel input { width: 100%; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--page); }
 .switch-panel ul { max-height: min(55vh, 21rem); margin: 0.4rem 0 0; padding: 0; overflow-y: auto; list-style: none; }
 .switch-panel li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.45rem 0.7rem; border-radius: 8px; cursor: pointer; }
@@ -142,19 +149,19 @@ a.wordmark { text-decoration: none; }
 .switch-panel .here { color: var(--strike); }
 .switch-panel p { padding: 0.6rem 0.7rem 0.3rem; }
 /* Next to the sites it adds to; on a phone the same link heads the page of all sites. */
-.bar-add { display: grid; flex: none; place-items: center; width: 2rem; height: 2rem; margin-left: -0.4rem; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--muted); transition: color 0.15s, border-color 0.15s; }
+.bar-add { display: grid; flex: none; place-items: center; width: 2rem; height: 2rem; margin-left: -0.4rem; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--muted); transition: color 0.15s, border-color 0.15s, transform 0.16s var(--ease-out); }
 .bar-add:hover { border-color: var(--muted); color: var(--text); }
 /* End of the bar: two controls of the same height, the theme and the account. */
 .bar-end { display: flex; flex: none; align-items: center; gap: 0.75rem; margin-left: auto; }
 .theme-switch { display: flex; gap: 1px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
-.theme-switch button { display: grid; place-items: center; width: 1.875rem; height: 1.625rem; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); transition: color 0.15s, background-color 0.15s; }
+.theme-switch button { display: grid; place-items: center; width: 1.875rem; height: 1.625rem; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); transition: color 0.15s, background-color 0.15s, transform 0.16s var(--ease-out); }
 .theme-switch button:hover { color: var(--text); }
 /* The yellow stays with the mark and the account: one accent at each end of the bar. */
 .theme-switch button[aria-pressed='true'] { background: var(--line); color: var(--text); }
 .menu { position: relative; }
-.avatar { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: var(--action); color: var(--action-ink); font-size: 0.85rem; font-weight: 700; transition: box-shadow 0.15s; }
+.avatar { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: var(--action); color: var(--action-ink); font-size: 0.85rem; font-weight: 700; transition: box-shadow 0.15s, transform 0.16s var(--ease-out); }
 .avatar:hover, .avatar[aria-expanded='true'] { box-shadow: 0 0 0 3px rgb(255 214 10 / 0.25); }
-.menu-panel { position: absolute; z-index: 10; top: calc(100% + 0.5rem); right: 0; width: min(16rem, calc(100vw - 2rem)); padding: 0.4rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); font-size: 0.9rem; animation: panel-in 0.14s ease-out both; }
+.menu-panel { position: absolute; z-index: 10; top: calc(100% + 0.5rem); right: 0; width: min(16rem, calc(100vw - 2rem)); padding: 0.4rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); font-size: 0.9rem; transform-origin: top right; animation: pop-in 0.16s var(--ease-out) both; }
 .menu-who { display: grid; gap: 0.1rem; margin-bottom: 0.4rem; padding: 0.5rem 0.7rem 0.7rem; border-bottom: 1px solid var(--line); }
 .menu-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .menu-who small { color: var(--muted); font-size: 0.8rem; }
@@ -162,7 +169,7 @@ a.wordmark { text-decoration: none; }
 .menu-panel a:hover, .menu-panel button:hover, .menu-panel a[aria-current] { background: var(--line); }
 .menu-panel :focus-visible { outline-offset: -2px; }
 .menu-panel svg { flex: none; color: var(--muted); }
-@media (prefers-reduced-motion: reduce) { .switch-panel, .menu-panel, .add-site { animation: none; } .theme-switch button, .avatar, .bar-add, .add-link { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .switch-panel, .menu-panel, .add-site { animation: none; } .theme-switch button, .avatar, .bar-add, .add-link { transition: none; } :active { transform: none !important; } }
 /* Narrow screens: the mark alone, so the site list keeps its room. */
 @media (max-width: 34rem) {
   .appbar-inner, .bar-end { gap: 0.6rem; }
@@ -175,7 +182,7 @@ a.wordmark { text-decoration: none; }
 main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .top { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: end; justify-content: space-between; margin-bottom: 1.25rem; }
 .top-end { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; min-width: 0; }
-.add-link { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 1rem 0.45rem 0.75rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-weight: 600; text-decoration: none; white-space: nowrap; transition: border-color 0.15s; }
+.add-link { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 1rem 0.45rem 0.75rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-weight: 600; text-decoration: none; white-space: nowrap; transition: border-color 0.15s, transform 0.16s var(--ease-out); }
 .add-link:hover { border-color: var(--text); }
 .top h1 { font: 500 clamp(1.75rem, 4vw, 2.25rem)/1.1 var(--display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .live { color: var(--muted); display: flex; align-items: center; gap: 0.4rem; margin-top: 0.35rem; font-size: 0.9rem; }
@@ -206,9 +213,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .site-tabs a { padding: 0.55rem 0.6rem 0.45rem; }
 }
 /* A section comes in softly; figures being refreshed for another period dim. */
-.panel { animation: panel-in 0.22s ease-out both; transition: opacity 0.2s; }
+.panel { animation: panel-in 0.22s var(--ease-out) both; transition: opacity 0.2s; }
 .stale { opacity: 0.55; }
 @keyframes panel-in { from { opacity: 0; transform: translateY(6px); } }
+/* A menu grows out of the control that opened it. */
+@keyframes pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } }
 @media (prefers-reduced-motion: reduce) {
   .panel { animation: none; transition: none; }
   .site-tabs a { transition: none; }
@@ -254,7 +263,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .site-tools select { padding: 0.4rem 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .site-tools button { border-radius: 999px; white-space: nowrap; }
 .sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
-.site { display: grid; gap: 0.75rem; height: 100%; text-decoration: none; transition: border-color 0.15s; }
+.site { display: grid; gap: 0.75rem; height: 100%; text-decoration: none; transition: border-color 0.15s, transform 0.16s var(--ease-out); }
 .site:hover { border-color: var(--text); }
 .site-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
 .site-head strong { font-size: 1.05rem; font-weight: 650; overflow-wrap: anywhere; }
@@ -299,10 +308,21 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .invite-link { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .invite-link p { margin: 0 0 0.6rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
-.add-site { margin-bottom: 1.25rem; animation: panel-in 0.14s ease-out both; }
+.add-site { margin-bottom: 1.25rem; animation: panel-in 0.2s var(--ease-out) both; }
 .add-site-end { display: flex; align-items: center; gap: 1.25rem; }
 .add-site form { display: grid; gap: 0.9rem; max-width: 24rem; margin-top: 1rem; }
 @media (prefers-reduced-motion: reduce) { .site { transition: none; } }
+
+/* Loading: grey shapes where the figures will be, only once the wait is long enough to notice. */
+.wait, .skeleton { animation: appear 0.2s var(--ease-out) 0.3s both; }
+.skeleton { display: grid; gap: 1rem; }
+.skeleton :is(i, b) { display: block; border-radius: 12px; background: var(--line); animation: breathe 1.6s ease-in-out infinite; }
+.skeleton .tiles i { height: 5.25rem; }
+.skeleton b { height: 15.5rem; }
+.skeleton .sites i { height: 12rem; }
+@keyframes appear { from { opacity: 0; } }
+@keyframes breathe { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .skeleton :is(i, b) { animation: none; } }
 
 /* Chart: one series, thin bars on a single baseline, recessive grid. */
 .chart { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; }
@@ -346,7 +366,7 @@ thead th:first-child { width: auto; }
 tbody th { position: relative; text-align: left; font-weight: 400; padding: 0.3rem 0.5rem; }
 tbody td { text-align: right; padding: 0.3rem 0 0.3rem 0.5rem; }
 tbody tr + tr > * { border-top: 2px solid var(--surface); }
-.share { position: absolute; inset: 1px auto 1px 0; background: var(--series-soft); border-radius: 4px; transition: width 0.3s ease-out; }
+.share { position: absolute; inset: 1px auto 1px 0; background: var(--series-soft); border-radius: 4px; transition: width 0.3s var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .share { transition: none; } }
 thead abbr { text-decoration: none; cursor: help; }
 table.full thead th.weight { width: 6rem; }

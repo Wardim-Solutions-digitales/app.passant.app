@@ -29,7 +29,7 @@ export function App() {
   const [, shared, section] = /^#\/share\/([0-9a-f]{64})(?:\/(\w+))?$/.exec(hash) ?? [];
   if (shared) return <PublicSite token={shared} tab={section} />;
   if (failed) return <p className="center" role="alert">{t.error}</p>;
-  if (!me) return <p className="center">{t.loading}</p>;
+  if (!me) return <p className="center wait">{t.loading}</p>;
   if (me.needsSetup) return <Setup onDone={refresh} />;
   if (link) {
     // The link has done its job, or cannot: back to the plain address either way.
@@ -103,7 +103,7 @@ function LinkPage({ kind, token, onDone }: { kind: LinkKind; token: string; onDo
       </AuthForm>
     );
   }
-  if (email === null) return <p className="center">{t.loading}</p>;
+  if (email === null) return <p className="center wait">{t.loading}</p>;
   return (
     <AuthForm
       title={page.title}

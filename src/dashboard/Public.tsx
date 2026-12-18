@@ -4,7 +4,7 @@ import type { Period, SiteInfo } from '../shared/types';
 import { api } from './api';
 import { t } from './i18n';
 import { Logo } from './Logo';
-import { SiteMark } from './parts';
+import { Loading, SiteMark } from './parts';
 import { SitePage, TABS, type Tab } from './SitePage';
 
 // Everything but the settings, which are the owners' business.
@@ -50,7 +50,7 @@ export function PublicSite({ token, tab }: { token: string; tab: string | undefi
             loadOrigins={(chosen, filters) => api.sharedOrigins(token, chosen, filters)}
           />
         ) : (
-          <p className="center">{t.loading}</p>
+          <Loading />
         )}
       </div>
     </>

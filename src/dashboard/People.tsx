@@ -27,7 +27,7 @@ export function People({ sites, me }: { sites: SiteInfo[]; me: string }) {
       </div>
       <p className="muted">{t.accessIntro}</p>
       {failed && <p role="alert" className="form-error">{t.error}</p>}
-      {!data && !failed && <p className="center">{t.loading}</p>}
+      {!data && !failed && <p className="center wait">{t.loading}</p>}
 
       {data && (
         <>

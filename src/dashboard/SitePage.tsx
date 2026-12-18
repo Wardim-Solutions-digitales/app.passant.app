@@ -7,7 +7,7 @@ import { Globe, type Mark } from './Globe';
 import { fmt, t } from './i18n';
 import { RowMark } from './icons';
 import { markOf } from './marks';
-import { PageHead, Snippet, Tiles, SLOW_REFRESH_MS, changeOf as change, refreshOf, usePolled } from './parts';
+import { Loading, PageHead, Snippet, Tiles, SLOW_REFRESH_MS, changeOf as change, refreshOf, usePolled } from './parts';
 import { placeOf } from './places';
 import { CheckInstall, toGoals } from './SiteSettings';
 
@@ -112,7 +112,7 @@ export function SitePage(props: {
           )}
         </main>
       ) : (
-        !failed && <p className="center">{t.loading}</p>
+        !failed && <Loading />
       )}
     </FilterContext>
   );

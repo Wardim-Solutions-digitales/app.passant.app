@@ -5,7 +5,7 @@ import { ApiError, api } from './api';
 import { fmt, t } from './i18n';
 import { Icon } from './icons';
 import { SORTS, type Sort, type SortBy, arrange, pathOf } from './order';
-import { Field, PageHead, SiteMark, Star, Tiles, changeOf, TimezoneSelect, localTimezone, refreshOf, usePolled } from './parts';
+import { Field, Loading, PageHead, SiteMark, Star, Tiles, changeOf, TimezoneSelect, localTimezone, refreshOf, usePolled } from './parts';
 
 /** Where the form to add a site opens, on top of this page: the bar's + leads here from anywhere. */
 export const NEW_SITE = '#/sites/new';
@@ -61,7 +61,7 @@ export function Overview(props: {
       />
       {props.adding && <AddSite onAdded={props.onAdded} />}
       {failed && <p role="alert" className="form-error">{t.error}</p>}
-      {!data && !failed && <p className="center">{t.loading}</p>}
+      {!data && !failed && <Loading sites />}
 
       {data && (
         <main className={stale ? 'stale' : undefined} aria-busy={stale}>

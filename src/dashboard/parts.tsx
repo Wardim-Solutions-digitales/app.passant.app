@@ -114,12 +114,36 @@ export function Tiles({ tiles }: { tiles: Tile[] }) {
 /** A line to copy: a script tag, a link. */
 export function Snippet({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
+  // Back to "Copy" after a moment, so a second copy is confirmed too.
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
   return (
     <div className="snippet">
       <code>{code}</code>
       <button type="button" onClick={() => navigator.clipboard.writeText(code).then(() => setCopied(true))}>
         {copied ? t.copied : t.copy}
       </button>
+    </div>
+  );
+}
+
+/** Grey shapes where the figures of a site, or the cards of all sites, will be. */
+export function Loading({ sites = false }: { sites?: boolean }) {
+  const shapes = (count: number) => Array.from({ length: count }, (_, i) => <i key={i} />);
+  return (
+    <div className="skeleton" role="status">
+      <span className="sr-only">{t.loading}</span>
+      {sites ? (
+        <div className="sites">{shapes(3)}</div>
+      ) : (
+        <>
+          <div className="tiles">{shapes(4)}</div>
+          <b />
+        </>
+      )}
     </div>
   );
 }
