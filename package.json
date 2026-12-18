@@ -17,6 +17,7 @@
     "reset-link": "node scripts/reset-link.mjs"
   },
   "dependencies": {
+    "@lucasmarkes/hairline": "^0.5.1",
     "hono": "^5.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

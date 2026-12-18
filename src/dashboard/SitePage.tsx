@@ -2,6 +2,8 @@ import { type ReactNode, createContext, useContext, useEffect, useRef, useState 
 
 import { toCsv } from '../shared/csv';
 import { DIMENSIONS, type Dimension, type Filters, type GoalFigures, ORIGINS, type Origin, type Origins, type Period, type SiteInfo, type Stats } from '../shared/types';
+import { riffle } from '@lucasmarkes/hairline';
+
 import { Chart } from './Chart';
 import { Globe, type Mark } from './Globe';
 import { fmt, t } from './i18n';
@@ -236,29 +238,44 @@ const SUMMARY: Array<[Table, Tab]> = [
 ];
 const SUMMARY_ROWS = 5;
 
+/** Hairline's tray of cards. The core function rather than the React entry, which bundles all its figures. */
+function FirstFigure() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!ref.current) return;
+    const figure = riffle(ref.current, { label: t.firstFigure });
+    return () => figure.destroy();
+  }, []);
+  return <div ref={ref} className="first-figure" />;
+}
+
 function OverviewTab({ base, site, owner, canSetUp, stats }: { base: string; site: SiteInfo; owner: boolean; canSetUp: boolean; stats: Stats }) {
   return (
     <>
       <Headline stats={stats} />
       {/* A site that never had a visit: what to do, in order, until the first one comes. */}
       {stats.firstDay === null ? (
-        <section className="card">
-          <h2>{t.firstSteps}</h2>
-          <ol className="steps">
-            <li>
-              {t.installIntro} <strong>{site.domain}</strong>{t.colon}
-              <Snippet code={`<script defer src="${location.origin}/p.js"></script>`} />
-            </li>
-            <li>
-              {t.stepCheck}
-              <CheckInstall site={site} />
-            </li>
-            {owner && (
+        <section className="card first-steps">
+          {/* Something to look at while nothing has come yet: a tray of cards that answers the pointer. */}
+          <FirstFigure />
+          <div>
+            <h2>{t.firstSteps}</h2>
+            <ol className="steps">
               <li>
-                {t.stepGoal} <a href={hrefOf(base, 'settings')} onClick={toGoals}>{t.stepGoalLink}</a>
+                {t.installIntro} <strong>{site.domain}</strong>{t.colon}
+                <Snippet code={`<script defer src="${location.origin}/p.js"></script>`} />
               </li>
-            )}
-          </ol>
+              <li>
+                {t.stepCheck}
+                <CheckInstall site={site} />
+              </li>
+              {owner && (
+                <li>
+                  {t.stepGoal} <a href={hrefOf(base, 'settings')} onClick={toGoals}>{t.stepGoalLink}</a>
+                </li>
+              )}
+            </ol>
+          </div>
         </section>
       ) : canSetUp && stats.quietSince ? (
         <p className="notice alert">{t.quietSite(fmt.fullDay(stats.quietSince))} <a href={hrefOf(base, 'settings')}>{t.seeScript}</a></p>

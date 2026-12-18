@@ -198,6 +198,18 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .page > .notice { margin-bottom: 1.25rem; }
 /* The first steps of a new site: room between them, the line and the button under their sentence. */
 .steps { display: grid; gap: 1rem; margin: 0; padding-left: 1.25rem; }
+/* A new site's first steps, beside a figure from Hairline that waits with them. */
+.first-steps { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 1.5rem; align-items: center; }
+@media (max-width: 44rem) { .first-steps { grid-template-columns: minmax(0, 1fr); } }
+.first-figure {
+  width: 100%; max-width: 15rem; margin-inline: auto;
+  /* Passant's colours: the card's ground, the ink, and the series yellow on a dark page. */
+  --hairline-plate: var(--surface);
+  --hairline-hi: var(--series);
+  --hairline-edge: color-mix(in srgb, var(--text) 42%, var(--surface));
+  --hairline-mid: color-mix(in srgb, var(--text) 26%, var(--surface));
+  --hairline-lo: var(--line);
+}
 .steps li > :not(:first-child) { margin: 0.5rem 0 0; }
 
 /* Sections of a site: a bar that stays in reach, and scrolls sideways on a phone. */
