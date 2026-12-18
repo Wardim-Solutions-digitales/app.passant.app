@@ -7,6 +7,16 @@ files in `migrations/` and are applied by `npm run deploy`.
 
 ## [Unreleased]
 
+## [0.12.4] - 2026-12-18
+
+Nothing to change in the database.
+
+### Added
+
+- A new site's first steps sit beside a line figure that answers the pointer while the first
+  visit is awaited: Riffle, a tray of cards from [Hairline](https://github.com/lucasmarkes/hairline)
+  (MIT, see NOTICE), in the dashboard's colours. It adds about 10 kB, compressed, to the dashboard.
+
 ## [0.12.3] - 2026-12-18
 
 Nothing to change in the database.
@@ -534,7 +544,8 @@ First deployable version: one site, one owner account.
 - Signing out invalidates the session everywhere.
 - Security headers on the dashboard and the API; no per-request logs.
 
-[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.3...HEAD
+[Unreleased]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.4...HEAD
+[0.12.4]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.3...v0.12.4
 [0.12.3]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/Wardim-Solutions-digitales/app.passant.app/compare/v0.12.0...v0.12.1
